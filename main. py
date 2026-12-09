@@ -4,7 +4,7 @@ import time
 import threading
 from flask import Flask
 
-TOKEN = "9184499113:AAEBUWVrbchN-AlOd48GyTX5nHaHqKCYp3U"
+TOKEN = "9184499113:AAEotwZv4ztXRvHemotB_nKvT54YTLl7bRo"
 ADMIN_ID = 5350498285
 WALLET = "01210111960"
 BINANCE_ID = "570980785"
