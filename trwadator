@@ -1,0 +1,123 @@
+import telebot
+from telebot import types
+import time
+import threading
+from flask import Flask
+
+TOKEN = "9184499113:AAEBUWVrbchN-AlOd48GyTX5nHaHqKCYp3U"
+ADMIN_ID = 5350498285
+WALLET = "01210111960"
+BINANCE_ID = "570980785"
+
+bot = telebot.TeleBot(TOKEN)
+user_data = {}
+app = Flask(__name__)
+
+@app.route('/')
+def home():
+    return "Bot is running!"
+
+packages = {
+    "60 UC": 55,
+    "325 UC": 280,
+    "660 UC": 570,
+    "1800 UC": 1425
+}
+
+def show_packages(chat_id, text="اهلا بيك في TAHAWY STORE\nاختار الباقة:"):
+    markup = types.InlineKeyboardMarkup()
+    for name, price in packages.items():
+        markup.add(types.InlineKeyboardButton(f"{name} - {price} ج", callback_data=f"pkg_{name}"))
+    bot.send_message(chat_id, text, reply_markup=markup)
+
+@bot.message_handler(commands=['start'])
+def start(m):
+    user_data[m.from_user.id] = {}
+    show_packages(m.chat.id)
+
+@bot.callback_query_handler(func=lambda c: c.data.startswith("pkg_"))
+def pkg(c):
+    name = c.data[4:]
+    user_data[c.from_user.id] = {"package": name, "step": "waiting_id"}
+    bot.send_message(c.message.chat.id, "ابعت الـ ID بتاعك:")
+    bot.answer_callback_query(c.id)
+
+@bot.message_handler(content_types=['text'])
+def handle_text(m):
+    uid = m.from_user.id
+    if uid not in user_data:
+        return
+    if user_data[uid].get("step") != "waiting_id":
+        return
+    if m.text.startswith("/"):
+        return
+    user_data[uid]["pubg_id"] = m.text
+    user_data[uid]["step"] = "waiting_pay"
+    markup = types.InlineKeyboardMarkup()
+    markup.add(types.InlineKeyboardButton("محفظة كاش", callback_data="pay_cash"))
+    markup.add(types.InlineKeyboardButton("بينانس", callback_data="pay_binance"))
+    bot.send_message(m.chat.id, "اختار طريقة الدفع:", reply_markup=markup)
+
+@bot.callback_query_handler(func=lambda c: c.data.startswith("pay_"))
+def pay(c):
+    d = user_data.get(c.from_user.id, {})
+    if "package" not in d:
+        return
+    method = "محفظة كاش" if c.data == "pay_cash" else "بينانس"
+    d["method"] = method
+    d["step"] = "waiting_photo"
+    if method == "محفظة كاش":
+        bot.send_message(c.message.chat.id, f"حول {packages[d['package']]} جنيه على:\nمحفظة كاش: {WALLET}\nوبعدين ابعت سكرين شوت التحويل")
+    else:
+        bot.send_message(c.message.chat.id, f"حول على باينانس ID: {BINANCE_ID}\nوبعدين ابعت سكرين شوت التحويل")
+    bot.answer_callback_query(c.id)
+
+@bot.message_handler(content_types=['photo'])
+def photo(m):
+    uid = m.from_user.id
+    if uid not in user_data:
+        return
+    if user_data[uid].get("step") != "waiting_photo":
+        return
+    d = user_data[uid]
+    cap = f"طلب جديد!\nالباقة: {d['package']}\nببجي ID: {d['pubg_id']}\nالدفع: {d['method']}"
+    bot.send_photo(ADMIN_ID, m.photo[-1].file_id, caption=cap)
+    markup = types.InlineKeyboardMarkup()
+    markup.add(types.InlineKeyboardButton("✅ تأكيد", callback_data=f"confirm_{uid}"))
+    markup.add(types.InlineKeyboardButton("❌ رفض", callback_data=f"reject_{uid}"))
+    bot.send_message(ADMIN_ID, "اختار:", reply_markup=markup)
+    bot.send_message(m.chat.id, "تم استلام طلبك، في انتظار التأكيد ✅")
+    del user_data[uid]
+
+@bot.callback_query_handler(func=lambda c: c.data.startswith("confirm_") or c.data.startswith("reject_"))
+def admin_action(c):
+    uid = int(c.data.split("_")[1])
+    markup2 = types.InlineKeyboardMarkup()
+    markup2.add(types.InlineKeyboardButton("🔄 معاملة أخري", callback_data="again"))
+    if c.data.startswith("confirm_"):
+        bot.send_message(uid, "تم تأكيد طلبك ✅ وهيتم الشحن قريب\n\nتحب تعمل معاملة أخري؟", reply_markup=markup2)
+        bot.send_message(c.message.chat.id, "تم التأكيد ✅")
+    else:
+        bot.send_message(uid, "تم رفض طلبك ❌\nتحب تعمل معاملة أخري؟", reply_markup=markup2)
+        bot.send_message(c.message.chat.id, "تم الرفض ❌")
+    bot.answer_callback_query(c.id)
+
+@bot.callback_query_handler(func=lambda c: c.data == "again")
+def again(c):
+    show_packages(c.message.chat.id, "اختار الباقة الجديدة:")
+    bot.answer_callback_query(c.id)
+
+def run_bot():
+    while True:
+        try:
+            bot.infinity_polling()
+        except Exception as e:
+            print("retry...", e)
+            time.sleep(5)
+
+threading.Thread(target=run_bot, daemon=True).start()
+
+if __name__ == "__main__":
+    import os
+    port = int(os.environ.get("PORT", 10000))
+    app.run(host="0.0.0.0", port=port)
