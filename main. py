@@ -3,6 +3,7 @@ from telebot import types
 import time
 import threading
 from flask import Flask
+import os
 
 TOKEN = "9184499113:AAEotwZv4ztXRvHemotB_nKvT54YTLl7bRo"
 ADMIN_ID = 5350498285
@@ -17,28 +18,64 @@ app = Flask(__name__)
 def home():
     return "Bot is running!"
 
+# الباقات: السعر كاش / السعر USDT
 packages = {
-    "60 UC": 55,
-    "325 UC": 280,
-    "660 UC": 570,
-    "1800 UC": 1425
+    "30UC": {"cash": 40, "usdt": "0.70"},
+    "60UC": {"cash": 55, "usdt": "1"},
+    "325UC": {"cash": 280, "usdt": "5"},
+    "660UC": {"cash": 570, "usdt": "10.1"},
+    "1800UC": {"cash": 1425, "usdt": "25.3"},
 }
 
-def show_packages(chat_id, text="اهلا بيك في TAHAWY STORE\nاختار الباقة:"):
-    markup = types.InlineKeyboardMarkup()
-    for name, price in packages.items():
-        markup.add(types.InlineKeyboardButton(f"{name} - {price} ج", callback_data=f"pkg_{name}"))
+def show_packages(chat_id, text="اختار الباقة 👇"):
+    markup = types.InlineKeyboardMarkup(row_width=2)
+    btns = []
+    for name in packages:
+        btns.append(types.InlineKeyboardButton(f"{name}", callback_data=f"pkg_{name}"))
+    markup.add(*btns)
     bot.send_message(chat_id, text, reply_markup=markup)
+
+def start_keyboard():
+    markup = types.InlineKeyboardMarkup()
+    markup.add(types.InlineKeyboardButton("🚀 ابدأ", callback_data="start_btn"))
+    return markup
 
 @bot.message_handler(commands=['start'])
 def start(m):
     user_data[m.from_user.id] = {}
-    show_packages(m.chat.id)
+    bot.send_message(m.chat.id, "أهلا بيك في TAHAWY STORE 🥳\nاضغط ابدأ عشان تطلب", reply_markup=start_keyboard())
+
+@bot.callback_query_handler(func=lambda c: c.data == "start_btn")
+def start_btn(c):
+    bot.answer_callback_query(c.id)
+    show_packages(c.message.chat.id)
 
 @bot.callback_query_handler(func=lambda c: c.data.startswith("pkg_"))
 def pkg(c):
     name = c.data[4:]
-    user_data[c.from_user.id] = {"package": name, "step": "waiting_id"}
+    user_data[c.from_user.id] = {"package": name, "step": "waiting_pay"}
+    markup = types.InlineKeyboardMarkup()
+    markup.add(types.InlineKeyboardButton("💰 محفظة كاش", callback_data="pay_cash"))
+    markup.add(types.InlineKeyboardButton("🟡 باينانس", callback_data="pay_binance"))
+    bot.send_message(c.message.chat.id, f"اختارت {name}\nاختار طريقة الدفع 👇", reply_markup=markup)
+    bot.answer_callback_query(c.id)
+
+@bot.callback_query_handler(func=lambda c: c.data.startswith("pay_"))
+def pay(c):
+    d = user_data.get(c.from_user.id, {})
+    if "package" not in d:
+        return
+    pkg_name = d["package"]
+    method = "محفظة كاش" if c.data == "pay_cash" else "باينانس"
+    d["method"] = method
+    d["step"] = "waiting_id"
+    # عرض الاسعار
+    if method == "محفظة كاش":
+        prices = "\n".join([f"{k} بـ {v['cash']} جنيه" for k,v in packages.items()])
+        bot.send_message(c.message.chat.id, f"💰 محفظة كاش\n{prices}")
+    else:
+        prices = "\n".join([f"{k} = {v['usdt']} USDT" for k,v in packages.items()])
+        bot.send_message(c.message.chat.id, f"🟡 باينانس\n{prices}")
     bot.send_message(c.message.chat.id, "ابعت الـ ID بتاعك:")
     bot.answer_callback_query(c.id)
 
@@ -47,77 +84,86 @@ def handle_text(m):
     uid = m.from_user.id
     if uid not in user_data:
         return
-    if user_data[uid].get("step") != "waiting_id":
-        return
     if m.text.startswith("/"):
         return
-    user_data[uid]["pubg_id"] = m.text
-    user_data[uid]["step"] = "waiting_pay"
-    markup = types.InlineKeyboardMarkup()
-    markup.add(types.InlineKeyboardButton("محفظة كاش", callback_data="pay_cash"))
-    markup.add(types.InlineKeyboardButton("بينانس", callback_data="pay_binance"))
-    bot.send_message(m.chat.id, "اختار طريقة الدفع:", reply_markup=markup)
-
-@bot.callback_query_handler(func=lambda c: c.data.startswith("pay_"))
-def pay(c):
-    d = user_data.get(c.from_user.id, {})
-    if "package" not in d:
-        return
-    method = "محفظة كاش" if c.data == "pay_cash" else "بينانس"
-    d["method"] = method
-    d["step"] = "waiting_photo"
-    if method == "محفظة كاش":
-        bot.send_message(c.message.chat.id, f"حول {packages[d['package']]} جنيه على:\nمحفظة كاش: {WALLET}\nوبعدين ابعت سكرين شوت التحويل")
-    else:
-        bot.send_message(c.message.chat.id, f"حول على باينانس ID: {BINANCE_ID}\nوبعدين ابعت سكرين شوت التحويل")
-    bot.answer_callback_query(c.id)
+    step = user_data[uid].get("step")
+    if step == "waiting_id":
+        user_data[uid]["pubg_id"] = m.text
+        user_data[uid]["step"] = "waiting_profile"
+        bot.send_message(m.chat.id, "ابعت اسكرين لبروفايلك 📸")
+    elif step == "waiting_sender":
+        user_data[uid]["sender_number"] = m.text
+        # خلاص كده - ابعت للادمن
+        send_to_admin(uid, m)
+    elif step == "waiting_support":
+        bot.send_message(ADMIN_ID, f"📩 شكوى / دعم من {uid}:\n{m.text}")
+        bot.send_message(m.chat.id, "تم استلام رسالتك، هنرد عليك قريب 🛟")
+        user_data[uid]["step"] = None
 
 @bot.message_handler(content_types=['photo'])
 def photo(m):
     uid = m.from_user.id
     if uid not in user_data:
         return
-    if user_data[uid].get("step") != "waiting_photo":
-        return
+    step = user_data[uid].get("step")
     d = user_data[uid]
-    cap = f"طلب جديد!\nالباقة: {d['package']}\nببجي ID: {d['pubg_id']}\nالدفع: {d['method']}"
-    bot.send_photo(ADMIN_ID, m.photo[-1].file_id, caption=cap)
+    if step == "waiting_profile":
+        d["profile_photo"] = m.photo[-1].file_id
+        d["step"] = "waiting_pay_screenshot_info"
+        pkg_name = d["package"]
+        if d["method"] == "محفظة كاش":
+            amount = f"{packages[pkg_name]['cash']} جنيه"
+            bot.send_message(m.chat.id, f"حول {amount} على:\n💰 محفظة كاش: {WALLET}\n\nبعدها ابعت اسكرين التحويل + الرقم اللي حولت منه")
+        else:
+            amount = f"{packages[pkg_name]['usdt']} USDT"
+            bot.send_message(m.chat.id, f"حول {amount} على:\n🟡 باينانس ID: {BINANCE_ID}\n\nبعدها ابعت اسكرين التحويل + الرقم اللي حولت منه")
+        d["step"] = "waiting_transfer"
+    elif step == "waiting_transfer":
+        d["transfer_photo"] = m.photo[-1].file_id
+        d["step"] = "waiting_sender"
+        bot.send_message(m.chat.id, "ابعت الرقم اللي حولت منه 📱\nعشان نتأكد ومفيش لبس بين الزباين")
+
+def send_to_admin(uid, m):
+    d = user_data[uid]
+    cap = f"📦 طلب جديد!\nالباقة: {d['package']}\nببجي ID: {d['pubg_id']}\nالدفع: {d['method']}\nالرقم اللي حول منه: {d.get('sender_number','-')}"
+    # ابعت صور البروفايل والتحويل للادمن
+    try:
+        if "profile_photo" in d:
+            bot.send_photo(ADMIN_ID, d["profile_photo"], caption=f"بروفايل - {d['pubg_id']}")
+        if "transfer_photo" in d:
+            bot.send_photo(ADMIN_ID, d["transfer_photo"], caption=cap)
+    except:
+        pass
     markup = types.InlineKeyboardMarkup()
-    markup.add(types.InlineKeyboardButton("✅ تأكيد", callback_data=f"confirm_{uid}"))
+    markup.add(types.InlineKeyboardButton("هل تم الشحن؟ ✅ نعم", callback_data=f"confirm_{uid}"))
     markup.add(types.InlineKeyboardButton("❌ رفض", callback_data=f"reject_{uid}"))
-    bot.send_message(ADMIN_ID, "اختار:", reply_markup=markup)
-    bot.send_message(m.chat.id, "تم استلام طلبك، في انتظار التأكيد ✅")
-    del user_data[uid]
+    bot.send_message(ADMIN_ID, cap + "\n\nاختار:", reply_markup=markup)
+    bot.send_message(uid, "⏳ تم استلام طلبك وجاري مراجعة البيانات.\n⏱️ الوقت المقدر من 1⃣ الي 🔟 دقائق كحد اقصي.")
+    # مش بنمسح الداتا دلوقتي عشان التأكيد
+    d["step"] = "waiting_admin"
 
 @bot.callback_query_handler(func=lambda c: c.data.startswith("confirm_") or c.data.startswith("reject_"))
 def admin_action(c):
     uid = int(c.data.split("_")[1])
     markup2 = types.InlineKeyboardMarkup()
-    markup2.add(types.InlineKeyboardButton("🔄 معاملة أخري", callback_data="again"))
+    markup2.add(types.InlineKeyboardButton("🔄 معاملة أخرى", callback_data="again"))
+    markup2.add(types.InlineKeyboardButton("🛟 للشكوى والدعم", callback_data="support"))
     if c.data.startswith("confirm_"):
-        bot.send_message(uid, "تم تأكيد طلبك ✅ وهيتم الشحن قريب\n\nتحب تعمل معاملة أخري؟", reply_markup=markup2)
+        bot.send_message(uid, "تم الشحن 🥳🥳🥳 شكرا لانتظارك، نتمنى تزورنا تاني لمتابعة الخصومات والعروض المتاحة", reply_markup=markup2)
         bot.send_message(c.message.chat.id, "تم التأكيد ✅")
     else:
-        bot.send_message(uid, "تم رفض طلبك ❌\nتحب تعمل معاملة أخري؟", reply_markup=markup2)
+        bot.send_message(uid, "تم رفض طلبك ❌ فيه مشكلة في البيانات، تواصل مع الدعم", reply_markup=markup2)
         bot.send_message(c.message.chat.id, "تم الرفض ❌")
     bot.answer_callback_query(c.id)
+    if uid in user_data:
+        del user_data[uid]
 
 @bot.callback_query_handler(func=lambda c: c.data == "again")
 def again(c):
     show_packages(c.message.chat.id, "اختار الباقة الجديدة:")
     bot.answer_callback_query(c.id)
 
-def run_bot():
-    while True:
-        try:
-            bot.infinity_polling()
-        except Exception as e:
-            print("retry...", e)
-            time.sleep(5)
-
-threading.Thread(target=run_bot, daemon=True).start()
-
-if __name__ == "__main__":
-    import os
-    port = int(os.environ.get("PORT", 10000))
-    app.run(host="0.0.0.0", port=port)
+@bot.callback_query_handler(func=lambda c: c.data == "support")
+def support(c):
+    user_data[c.from_user.id] = {"step": "waiting_support"}
+    bot.send_message(c.message.chat.id, "اكتب شكوتك او است
