@@ -54,7 +54,23 @@ def show_pkgs(cid):
 def start(m):
     uid = m.from_user.id
     data[uid] = {}
+    data[uid]["name"] = m.from_user.first_name
+    data[uid]["user"] = m.from_user.username
     show_pkgs(m.chat.id)
+
+@bot.message_handler(commands=['reply'])
+def do_reply(m):
+    if m.from_user.id != ADMIN:
+        return
+    parts = m.text.split(" ", 2)
+    if len(parts) < 3:
+        return
+    try:
+        u = int(parts[1])
+        bot.send_message(u, parts[2])
+        bot.send_message(ADMIN, "تم الرد")
+    except:
+        bot.send_message(ADMIN, "الايدي غلط")
 
 @bot.callback_query_handler(func=lambda c: True)
 def all_cb(c):
@@ -64,11 +80,15 @@ def all_cb(c):
     bot.answer_callback_query(c.id)
     if d.startswith("pkg_"):
         pkg = d[4:]
+        nm = c.from_user.first_name
+        un = c.from_user.username
         data[uid] = {}
         data[uid]["pkg"] = pkg
+        data[uid]["name"] = nm
+        data[uid]["user"] = un
         m = types.InlineKeyboardMarkup()
-        b1 = btn("محفظة كاش", "pay_cash")
-        b2 = btn("باينانس", "pay_binance")
+        b1 = btn("💳 محفظة كاش", "pay_cash")
+        b2 = btn("🟡 باينانس", "pay_binance")
         m.add(b1)
         m.add(b2)
         t = "اختارت " + pkg
@@ -76,7 +96,7 @@ def all_cb(c):
         return
     if d == "pay_cash":
         data[uid]["method"] = "cash"
-        t = "محفظة كاش\n"
+        t = "💳 محفظة كاش\n"
         t = t + "30UC ب 40 جنيه\n"
         t = t + "60UC ب 55 جنيه\n"
         t = t + "325UC ب 280 جنيه\n"
@@ -88,7 +108,7 @@ def all_cb(c):
         return
     if d == "pay_binance":
         data[uid]["method"] = "binance"
-        t = "باينانس\n"
+        t = "🟡 باينانس\n"
         t = t + "30UC = 0.70 USDT\n"
         t = t + "60UC = 1 USDT\n"
         t = t + "325UC = 5 USDT\n"
@@ -105,7 +125,7 @@ def all_cb(c):
         b2 = btn("للشكوى والدعم", "support")
         m2.add(b1)
         m2.add(b2)
-        t = "تم الشحن شكرا لانتظارك\n"
+        t = "تم الشحن 🥳🥳🥳🥳 شكرا لانتظارك\n"
         t = t + "نتمنا تزورنا تاني\n"
         t = t + "لمتابعة الخصومات والعروض"
         bot.send_message(u, t, reply_markup=m2)
@@ -131,8 +151,10 @@ def all_cb(c):
         return
     if d == "support":
         data[uid] = {}
+        data[uid]["name"] = c.from_user.first_name
+        data[uid]["user"] = c.from_user.username
         data[uid]["step"] = "support"
-        bot.send_message(cid, "اكتب شكوتك")
+        bot.send_message(cid, "اكتب شكوتك 🛟")
         return
 
 @bot.message_handler(content_types=['text'])
@@ -146,16 +168,23 @@ def txt_h(m):
     if st == "id":
         data[uid]["pubg"] = m.text
         data[uid]["step"] = "profile"
-        bot.send_message(m.chat.id, "ابعت اسكرين لبروفايلك")
+        bot.send_message(m.chat.id, "ابعت اسكرين لبروفايلك 📸")
         return
     if st == "sender":
         data[uid]["sender"] = m.text
         send_admin(uid)
         return
     if st == "support":
-        t = "شكوى من " + str(uid) + ":\n" + m.text
+        nm = data[uid].get("name", "-")
+        un = data[uid].get("user", "-")
+        t = "شكوى جديدة 🛟\n"
+        t = t + "الاسم: " + str(nm) + "\n"
+        t = t + "اليوزر: @" + str(un) + "\n"
+        t = t + "الايدي: " + str(uid) + "\n"
+        t = t + "الشكوى: " + m.text + "\n"
+        t = t + "للرد: /reply " + str(uid) + " رسالتك"
         bot.send_message(ADMIN, t)
-        bot.send_message(m.chat.id, "تم الاستلام")
+        bot.send_message(m.chat.id, "تم الاستلام ✅")
         data[uid]["step"] = None
         return
 
@@ -172,11 +201,11 @@ def ph_h(m):
         if d["method"] == "cash":
             amt = str(CASH[pkg])
             t = "حول " + amt + " جنيه\n"
-            t = t + "محفظة: " + WALLET + "\n"
+            t = t + "💳 محفظة: " + WALLET + "\n"
         else:
             amt = USDT[pkg]
             t = "حول " + amt + " USDT\n"
-            t = t + "باينانس: " + BINANCE + "\n"
+            t = t + "🟡 باينانس: " + BINANCE + "\n"
         t = t + "ابعت اسكرين التحويل"
         bot.send_message(m.chat.id, t)
         d["step"] = "transfer"
@@ -191,6 +220,8 @@ def send_admin(uid):
     d = data[uid]
     cap = "طلب جديد\n"
     cap = cap + "الباقة: " + d["pkg"] + "\n"
+    cap = cap + "الاسم: " + str(d.get("name", "-")) + "\n"
+    cap = cap + "اليوزر: @" + str(d.get("user", "-")) + "\n"
     cap = cap + "ID: " + d["pubg"] + "\n"
     cap = cap + "الدفع: " + d["method"] + "\n"
     cap = cap + "رقم التحويل: " + d["sender"]
@@ -202,13 +233,13 @@ def send_admin(uid):
     m = types.InlineKeyboardMarkup()
     cb1 = "confirm_" + str(uid)
     cb2 = "reject_" + str(uid)
-    b1 = btn("نعم تم الشحن", cb1)
-    b2 = btn("رفض", cb2)
+    b1 = btn("نعم تم الشحن ✅", cb1)
+    b2 = btn("رفض ❌", cb2)
     m.add(b1)
     m.add(b2)
     bot.send_message(ADMIN, cap, reply_markup=m)
-    bot.send_message(uid, "تم استلام طلبك وجاري مراجعة البيانات")
-    bot.send_message(uid, "الوقت المقدر من 1 الي 10 دقائق كحد اقصي")
+    bot.send_message(uid, "⏳ تم استلام طلبك وجاري مراجعة البيانات")
+    bot.send_message(uid, "⏱️ الوقت المقدر من 1 الي 10 دقائق كحد اقصي")
     d["step"] = "wait"
 
 def run_bot():
