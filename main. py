@@ -79,6 +79,15 @@ def all_cb(c):
     d = c.data
     cid = c.message.chat.id
     bot.answer_callback_query(c.id)
+    if d.startswith("admin_reply_"):
+        if uid != ADMIN:
+            return
+        u = int(d[12:])
+        data[ADMIN] = {}
+        data[ADMIN]["step"] = "admin_reply"
+        data[ADMIN]["reply_to"] = u
+        bot.send_message(ADMIN, "اكتب ردك للزبون")
+        return
     if d.startswith("pkg_"):
         pkg = d[4:]
         nm = c.from_user.first_name
@@ -164,6 +173,12 @@ def all_cb(c):
 def txt_h(m):
     uid = m.from_user.id
     if uid == ADMIN:
+        if uid in data and data[uid].get("step") == "admin_reply":
+            u2 = data[uid].get("reply_to")
+            bot.send_message(u2, "رد الدعم: " + m.text)
+            bot.send_message(ADMIN, "تم الرد ✅")
+            data[uid] = {}
+            return
         if m.reply_to_message:
             orig = m.reply_to_message.text or ""
             if "الايدي:" in orig:
@@ -199,14 +214,16 @@ def txt_h(m):
         t = t + "الايدي: " + str(uid) + "\n"
         t = t + "رقمي: " + MYNUM + "\n"
         t = t + "الشكوى: " + m.text
-        bot.send_message(ADMIN, t)
-        bot.send_message(ADMIN, "/reply " + str(uid) + " ")
         m2 = types.InlineKeyboardMarkup()
+        b1 = btn("✍️ رد على الزبون", "admin_reply_" + str(uid))
+        m2.add(b1)
+        bot.send_message(ADMIN, t, reply_markup=m2)
+        m3 = types.InlineKeyboardMarkup()
         b1 = btn("معاملة اخري", "again")
         b2 = btn("للشكوى والدعم", "support")
-        m2.add(b1)
-        m2.add(b2)
-        bot.send_message(m.chat.id, "تم الاستلام ✅ لو عندك كلام تاني ابعته", reply_markup=m2)
+        m3.add(b1)
+        m3.add(b2)
+        bot.send_message(m.chat.id, "تم الاستلام ✅ لو عندك كلام تاني ابعته", reply_markup=m3)
         return
 
 @bot.message_handler(content_types=['photo'])
