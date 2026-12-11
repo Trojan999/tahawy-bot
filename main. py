@@ -160,6 +160,19 @@ def all_cb(c):
 @bot.message_handler(content_types=['text'])
 def txt_h(m):
     uid = m.from_user.id
+    if uid == ADMIN:
+        if m.reply_to_message:
+            orig = m.reply_to_message.text or ""
+            if "الايدي:" in orig:
+                try:
+                    part = orig.split("الايدي:")[1]
+                    u2 = int(part.split("\n")[0].strip())
+                    bot.send_message(u2, "رد الدعم: " + m.text)
+                    bot.send_message(ADMIN, "تم الرد ✅")
+                    return
+                except:
+                    pass
+        return
     if uid not in data:
         return
     if m.text.startswith("/"):
@@ -212,6 +225,9 @@ def ph_h(m):
         return
     if st == "transfer":
         d["trans"] = m.photo[-1].file_id
+        if d["method"] == "binance":
+            send_admin(uid)
+            return
         d["step"] = "sender"
         bot.send_message(m.chat.id, "ابعت الرقم اللي بعت منو")
         return
@@ -224,7 +240,8 @@ def send_admin(uid):
     cap = cap + "اليوزر: @" + str(d.get("user", "-")) + "\n"
     cap = cap + "ID: " + d["pubg"] + "\n"
     cap = cap + "الدفع: " + d["method"] + "\n"
-    cap = cap + "رقم التحويل: " + d["sender"]
+    if d["method"] == "cash":
+        cap = cap + "رقم التحويل: " + d.get("sender", "-")
     try:
         bot.send_photo(ADMIN, d["prof"], caption="بروفايل")
         bot.send_photo(ADMIN, d["trans"], caption=cap)
