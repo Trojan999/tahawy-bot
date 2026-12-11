@@ -40,15 +40,15 @@ def btn(txt, cb):
 def show_pkgs(cid):
     m = types.InlineKeyboardMarkup()
     m.row_width = 2
-    b1 = btn("30UC", "pkg_30UC")
-    b2 = btn("60UC", "pkg_60UC")
-    b3 = btn("325UC", "pkg_325UC")
-    b4 = btn("660UC", "pkg_660UC")
-    b5 = btn("1800UC", "pkg_1800UC")
+    b1 = btn("🎮 30UC", "pkg_30UC")
+    b2 = btn("🎮 60UC", "pkg_60UC")
+    b3 = btn("🔥 325UC", "pkg_325UC")
+    b4 = btn("💎 660UC", "pkg_660UC")
+    b5 = btn("👑 1800UC", "pkg_1800UC")
     m.add(b1, b2)
     m.add(b3, b4)
     m.add(b5)
-    t = "اختار الباقة"
+    t = "🎮 اختار الباقة اللي تناسبك 🎮"
     bot.send_message(cid, t, reply_markup=m)
 
 @bot.message_handler(commands=['start'])
@@ -74,9 +74,9 @@ def do_reply(m):
         if msg.startswith(" "):
             msg = msg[1:]
         bot.send_message(u, msg)
-        bot.send_message(ADMIN, "تم الرد")
+        bot.send_message(ADMIN, "تم الرد ✅")
     except:
-        bot.send_message(ADMIN, "الايدي غلط")
+        bot.send_message(ADMIN, "الايدي غلط ❌")
 
 @bot.callback_query_handler(func=lambda c: True)
 def all_cb(c):
@@ -85,270 +85,10 @@ def all_cb(c):
     cid = c.message.chat.id
     bot.answer_callback_query(c.id)
 
-    # عندك انت: تم حل المشكلة - بيبعتله رسالة
+    if d == "main":
+        show_pkgs(cid)
+        return
+
     if d.startswith("admin_solved_"):
         if uid != ADMIN:
             return
-        u = int(d[13:])
-        if u in data:
-            data[u]["step"] = "closed"
-        m2 = types.InlineKeyboardMarkup()
-        b1 = btn("معاملة اخري", "again")
-        b2 = btn("للشكوى والدعم", "support")
-        m2.add(b1)
-        m2.add(b2)
-        bot.send_message(u, "تم حل مشكلتك ✅ شكرا ليك", reply_markup=m2)
-        bot.send_message(ADMIN, "تم ارسال تم حل المشكلة للزبون ✅")
-        return
-
-    # عندك انت: انهاء المحادثة - بصمت من غير رسالة للزبون
-    if d.startswith("admin_end_"):
-        if uid != ADMIN:
-            return
-        u = int(d[10:])
-        if u in data:
-            data[u]["step"] = "closed"
-        bot.send_message(ADMIN, "تم انهاء المحادثة بصمت 🔒")
-        return
-
-    # عندك انت: رد
-    if d.startswith("admin_reply_"):
-        if uid != ADMIN:
-            return
-        u = int(d[12:])
-        data[ADMIN] = {}
-        data[ADMIN]["step"] = "admin_reply"
-        data[ADMIN]["reply_to"] = u
-        bot.send_message(ADMIN, "اكتب ردك للزبون")
-        return
-
-    # الزبون عاوز يبعت شكوى تانية
-    if d == "more_support":
-        data[uid]["step"] = "support"
-        bot.send_message(cid, "اكتب الشكوى الجديدة 🛟")
-        return
-
-    if d.startswith("pkg_"):
-        pkg = d[4:]
-        nm = c.from_user.first_name
-        un = c.from_user.username
-        data[uid] = {}
-        data[uid]["pkg"] = pkg
-        data[uid]["name"] = nm
-        data[uid]["user"] = un
-        m = types.InlineKeyboardMarkup()
-        b1 = btn("💳 محفظة كاش", "pay_cash")
-        b2 = btn("🟡 باينانس", "pay_binance")
-        m.add(b1)
-        m.add(b2)
-        t = "اختارت " + pkg
-        bot.send_message(cid, t, reply_markup=m)
-        return
-    if d == "pay_cash":
-        data[uid]["method"] = "cash"
-        t = "💳 محفظة كاش\n"
-        t = t + "30UC ب 40 جنيه\n"
-        t = t + "60UC ب 55 جنيه\n"
-        t = t + "325UC ب 280 جنيه\n"
-        t = t + "660UC ب 570 جنيه\n"
-        t = t + "1800UC ب 1425 جنيه\n"
-        bot.send_message(cid, t)
-        bot.send_message(cid, "ابعت الايدي بتاعك")
-        data[uid]["step"] = "id"
-        return
-    if d == "pay_binance":
-        data[uid]["method"] = "binance"
-        t = "🟡 باينانس\n"
-        t = t + "30UC = 0.70 USDT\n"
-        t = t + "60UC = 1 USDT\n"
-        t = t + "325UC = 5 USDT\n"
-        t = t + "660UC = 10.1 USDT\n"
-        t = t + "1800UC = 25.3 USDT\n"
-        bot.send_message(cid, t)
-        bot.send_message(cid, "ابعت الايدي بتاعك")
-        data[uid]["step"] = "id"
-        return
-    if d.startswith("confirm_"):
-        u = int(d[8:])
-        m2 = types.InlineKeyboardMarkup()
-        b1 = btn("معاملة اخري", "again")
-        b2 = btn("للشكوى والدعم", "support")
-        m2.add(b1)
-        m2.add(b2)
-        t = "تم الشحن 🥳🥳🥳🥳 شكرا لانتظارك\n"
-        t = t + "نتمنا تزورنا تاني\n"
-        t = t + "لمتابعة الخصومات والعروض"
-        bot.send_message(u, t, reply_markup=m2)
-        bot.send_message(cid, "تم التأكيد")
-        if u in data:
-            del data[u]
-        return
-    if d.startswith("reject_"):
-        u = int(d[7:])
-        m2 = types.InlineKeyboardMarkup()
-        b1 = btn("معاملة اخري", "again")
-        b2 = btn("للشكوى والدعم", "support")
-        m2.add(b1)
-        m2.add(b2)
-        t = "تم الرفض تواصل مع الدعم"
-        bot.send_message(u, t, reply_markup=m2)
-        bot.send_message(cid, "تم الرفض")
-        if u in data:
-            del data[u]
-        return
-    if d == "again":
-        show_pkgs(cid)
-        return
-    if d == "support":
-        data[uid] = {}
-        data[uid]["name"] = c.from_user.first_name
-        data[uid]["user"] = c.from_user.username
-        data[uid]["step"] = "support"
-        t = "اكتب شكوتك 🛟\n"
-        t = t + "او كلمنا واتساب: " + MYNUM
-        bot.send_message(cid, t)
-        return
-
-@bot.message_handler(content_types=['text'])
-def txt_h(m):
-    uid = m.from_user.id
-    if uid == ADMIN:
-        if uid in data and data[uid].get("step") == "admin_reply":
-            u2 = data[uid].get("reply_to")
-            bot.send_message(u2, "رد الدعم: " + m.text)
-            bot.send_message(ADMIN, "تم الرد ✅")
-            data[uid] = {}
-            return
-        if m.reply_to_message:
-            orig = m.reply_to_message.text or ""
-            if "الايدي:" in orig:
-                try:
-                    part = orig.split("الايدي:")[1]
-                    u2 = int(part.split("\n")[0].strip())
-                    bot.send_message(u2, "رد الدعم: " + m.text)
-                    bot.send_message(ADMIN, "تم الرد ✅")
-                    return
-                except:
-                    pass
-        return
-    if uid not in data:
-        return
-    if m.text.startswith("/"):
-        return
-    st = data[uid].get("step")
-    if st == "closed":
-        m2 = types.InlineKeyboardMarkup()
-        b1 = btn("لمزيد من الشكاوي", "more_support")
-        b2 = btn("معاملة اخري", "again")
-        m2.add(b1)
-        m2.add(b2)
-        bot.send_message(m.chat.id, "دوس على زرار عشان تبعت", reply_markup=m2)
-        return
-    if st == "id":
-        data[uid]["pubg"] = m.text
-        data[uid]["step"] = "profile"
-        bot.send_message(m.chat.id, "ابعت اسكرين لبروفايلك 📸")
-        return
-    if st == "sender":
-        data[uid]["sender"] = m.text
-        send_admin(uid)
-        return
-    if st == "support":
-        nm = data[uid].get("name", "-")
-        un = data[uid].get("user", "-")
-        t = "شكوى جديدة 🛟\n"
-        t = t + "الاسم: " + str(nm) + "\n"
-        t = t + "اليوزر: @" + str(un) + "\n"
-        t = t + "الايدي: " + str(uid) + "\n"
-        t = t + "رقمي: " + MYNUM + "\n"
-        t = t + "الشكوى: " + m.text
-        m2 = types.InlineKeyboardMarkup()
-        b1 = btn("✍️ رد", "admin_reply_" + str(uid))
-        b2 = btn("✅ تم حل المشكلة", "admin_solved_" + str(uid))
-        b3 = btn("🔒 انهاء المحادثة", "admin_end_" + str(uid))
-        m2.add(b1)
-        m2.add(b2)
-        m2.add(b3)
-        bot.send_message(ADMIN, t, reply_markup=m2)
-        bot.send_message(ADMIN, "/reply " + str(uid) + " _")
-        m3 = types.InlineKeyboardMarkup()
-        b1 = btn("لمزيد من الشكاوي", "more_support")
-        b2 = btn("معاملة اخري", "again")
-        m3.add(b1)
-        m3.add(b2)
-        bot.send_message(m.chat.id, "تم الاستلام ✅", reply_markup=m3)
-        # نقفل الرسايل المفتوحة، لازم يدوس زرار عشان يبعت تاني
-        data[uid]["step"] = "closed"
-        return
-
-@bot.message_handler(content_types=['photo'])
-def ph_h(m):
-    uid = m.from_user.id
-    if uid not in data:
-        return
-    st = data[uid].get("step")
-    d = data[uid]
-    if st == "profile":
-        d["prof"] = m.photo[-1].file_id
-        pkg = d["pkg"]
-        if d["method"] == "cash":
-            amt = str(CASH[pkg])
-            t = "حول " + amt + " جنيه\n"
-            t = t + "💳 محفظة: " + WALLET + "\n"
-        else:
-            amt = USDT[pkg]
-            t = "حول " + amt + " USDT\n"
-            t = t + "🟡 باينانس: " + BINANCE + "\n"
-        t = t + "ابعت اسكرين التحويل"
-        bot.send_message(m.chat.id, t)
-        d["step"] = "transfer"
-        return
-    if st == "transfer":
-        d["trans"] = m.photo[-1].file_id
-        if d["method"] == "binance":
-            send_admin(uid)
-            return
-        d["step"] = "sender"
-        bot.send_message(m.chat.id, "ابعت الرقم اللي بعت منو")
-        return
-
-def send_admin(uid):
-    d = data[uid]
-    cap = "طلب جديد\n"
-    cap = cap + "الباقة: " + d["pkg"] + "\n"
-    cap = cap + "الاسم: " + str(d.get("name", "-")) + "\n"
-    cap = cap + "اليوزر: @" + str(d.get("user", "-")) + "\n"
-    cap = cap + "ID: " + d["pubg"] + "\n"
-    cap = cap + "الدفع: " + d["method"] + "\n"
-    if d["method"] == "cash":
-        cap = cap + "رقم التحويل: " + d.get("sender", "-")
-    try:
-        bot.send_photo(ADMIN, d["prof"], caption="بروفايل")
-        bot.send_photo(ADMIN, d["trans"], caption=cap)
-    except:
-        pass
-    m = types.InlineKeyboardMarkup()
-    cb1 = "confirm_" + str(uid)
-    cb2 = "reject_" + str(uid)
-    b1 = btn("نعم تم الشحن ✅", cb1)
-    b2 = btn("رفض ❌", cb2)
-    m.add(b1)
-    m.add(b2)
-    bot.send_message(ADMIN, cap, reply_markup=m)
-    bot.send_message(uid, "⏳ تم استلام طلبك وجاري مراجعة البيانات")
-    bot.send_message(uid, "⏱️ الوقت المقدر من 1 الي 10 دقائق كحد اقصي")
-    d["step"] = "wait"
-
-def run_bot():
-    while True:
-        try:
-            bot.infinity_polling()
-        except Exception as e:
-            print("retry", e)
-            time.sleep(5)
-
-threading.Thread(target=run_bot, daemon=True).start()
-
-if __name__ == "__main__":
-    port = int(os.environ.get("PORT", 10000))
-    app.run(host="0.0.0.0", port=port)
