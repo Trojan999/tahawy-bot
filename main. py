@@ -156,8 +156,7 @@ def all_cb(c):
         data[uid]["user"] = c.from_user.username
         data[uid]["step"] = "support"
         t = "اكتب شكوتك 🛟\n"
-        t = t + "او كلمنا واتساب: " + MYNUM + "\n"
-        t = t + "اكتب براحتك علي كذا رسالة"
+        t = t + "او كلمنا واتساب: " + MYNUM
         bot.send_message(cid, t)
         return
 
