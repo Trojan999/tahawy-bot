@@ -68,7 +68,12 @@ def do_reply(m):
         return
     try:
         u = int(parts[1])
-        bot.send_message(u, parts[2])
+        msg = parts[2]
+        if msg.startswith("_"):
+            msg = msg[1:]
+        if msg.startswith(" "):
+            msg = msg[1:]
+        bot.send_message(u, msg)
         bot.send_message(ADMIN, "تم الرد")
     except:
         bot.send_message(ADMIN, "الايدي غلط")
@@ -79,6 +84,34 @@ def all_cb(c):
     d = c.data
     cid = c.message.chat.id
     bot.answer_callback_query(c.id)
+
+    # عندك انت: تم حل المشكلة - بيبعتله رسالة
+    if d.startswith("admin_solved_"):
+        if uid != ADMIN:
+            return
+        u = int(d[13:])
+        if u in data:
+            data[u]["step"] = "closed"
+        m2 = types.InlineKeyboardMarkup()
+        b1 = btn("معاملة اخري", "again")
+        b2 = btn("للشكوى والدعم", "support")
+        m2.add(b1)
+        m2.add(b2)
+        bot.send_message(u, "تم حل مشكلتك ✅ شكرا ليك", reply_markup=m2)
+        bot.send_message(ADMIN, "تم ارسال تم حل المشكلة للزبون ✅")
+        return
+
+    # عندك انت: انهاء المحادثة - بصمت من غير رسالة للزبون
+    if d.startswith("admin_end_"):
+        if uid != ADMIN:
+            return
+        u = int(d[10:])
+        if u in data:
+            data[u]["step"] = "closed"
+        bot.send_message(ADMIN, "تم انهاء المحادثة بصمت 🔒")
+        return
+
+    # عندك انت: رد
     if d.startswith("admin_reply_"):
         if uid != ADMIN:
             return
@@ -88,6 +121,13 @@ def all_cb(c):
         data[ADMIN]["reply_to"] = u
         bot.send_message(ADMIN, "اكتب ردك للزبون")
         return
+
+    # الزبون عاوز يبعت شكوى تانية
+    if d == "more_support":
+        data[uid]["step"] = "support"
+        bot.send_message(cid, "اكتب الشكوى الجديدة 🛟")
+        return
+
     if d.startswith("pkg_"):
         pkg = d[4:]
         nm = c.from_user.first_name
@@ -196,6 +236,14 @@ def txt_h(m):
     if m.text.startswith("/"):
         return
     st = data[uid].get("step")
+    if st == "closed":
+        m2 = types.InlineKeyboardMarkup()
+        b1 = btn("لمزيد من الشكاوي", "more_support")
+        b2 = btn("معاملة اخري", "again")
+        m2.add(b1)
+        m2.add(b2)
+        bot.send_message(m.chat.id, "دوس على زرار عشان تبعت", reply_markup=m2)
+        return
     if st == "id":
         data[uid]["pubg"] = m.text
         data[uid]["step"] = "profile"
@@ -215,15 +263,22 @@ def txt_h(m):
         t = t + "رقمي: " + MYNUM + "\n"
         t = t + "الشكوى: " + m.text
         m2 = types.InlineKeyboardMarkup()
-        b1 = btn("✍️ رد على الزبون", "admin_reply_" + str(uid))
+        b1 = btn("✍️ رد", "admin_reply_" + str(uid))
+        b2 = btn("✅ تم حل المشكلة", "admin_solved_" + str(uid))
+        b3 = btn("🔒 انهاء المحادثة", "admin_end_" + str(uid))
         m2.add(b1)
+        m2.add(b2)
+        m2.add(b3)
         bot.send_message(ADMIN, t, reply_markup=m2)
+        bot.send_message(ADMIN, "/reply " + str(uid) + " _")
         m3 = types.InlineKeyboardMarkup()
-        b1 = btn("معاملة اخري", "again")
-        b2 = btn("للشكوى والدعم", "support")
+        b1 = btn("لمزيد من الشكاوي", "more_support")
+        b2 = btn("معاملة اخري", "again")
         m3.add(b1)
         m3.add(b2)
-        bot.send_message(m.chat.id, "تم الاستلام ✅ لو عندك كلام تاني ابعته", reply_markup=m3)
+        bot.send_message(m.chat.id, "تم الاستلام ✅", reply_markup=m3)
+        # نقفل الرسايل المفتوحة، لازم يدوس زرار عشان يبعت تاني
+        data[uid]["step"] = "closed"
         return
 
 @bot.message_handler(content_types=['photo'])
