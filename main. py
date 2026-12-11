@@ -195,7 +195,10 @@ def txt_h(m):
         t = t + "اليوزر: @" + str(un) + "\n"
         t = t + "الايدي: " + str(uid) + "\n"
         t = t + "الشكوى: " + m.text + "\n"
-        t = t + "للرد: /reply " + str(uid) + " رسالتك"
+        t = t + "للرد انسخ:\n"
+        t = t + "/reply\n"
+        t = t + str(uid) + "\n"
+        t = t + "وبعدها رسالتك"
         bot.send_message(ADMIN, t)
         bot.send_message(m.chat.id, "تم الاستلام ✅")
         data[uid]["step"] = None
