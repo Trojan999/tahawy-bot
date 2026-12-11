@@ -9,6 +9,7 @@ TOKEN = "9184499113:AAEotwZv4ztXRvHemotB_nKvT54YTLl7bRo"
 ADMIN = 5350498285
 WALLET = "01210111960"
 BINANCE = "570980785"
+MYNUM = "01210111960"
 
 bot = telebot.TeleBot(TOKEN)
 data = {}
@@ -154,7 +155,10 @@ def all_cb(c):
         data[uid]["name"] = c.from_user.first_name
         data[uid]["user"] = c.from_user.username
         data[uid]["step"] = "support"
-        bot.send_message(cid, "اكتب شكوتك 🛟")
+        t = "اكتب شكوتك 🛟\n"
+        t = t + "او كلمنا واتساب: " + MYNUM + "\n"
+        t = t + "اكتب براحتك علي كذا رسالة"
+        bot.send_message(cid, t)
         return
 
 @bot.message_handler(content_types=['text'])
@@ -194,11 +198,16 @@ def txt_h(m):
         t = t + "الاسم: " + str(nm) + "\n"
         t = t + "اليوزر: @" + str(un) + "\n"
         t = t + "الايدي: " + str(uid) + "\n"
+        t = t + "رقمي: " + MYNUM + "\n"
         t = t + "الشكوى: " + m.text
         bot.send_message(ADMIN, t)
-        bot.send_message(ADMIN, "/reply " + str(uid))
-        bot.send_message(m.chat.id, "تم الاستلام ✅")
-        data[uid]["step"] = None
+        bot.send_message(ADMIN, "/reply " + str(uid) + " ")
+        m2 = types.InlineKeyboardMarkup()
+        b1 = btn("معاملة اخري", "again")
+        b2 = btn("للشكوى والدعم", "support")
+        m2.add(b1)
+        m2.add(b2)
+        bot.send_message(m.chat.id, "تم الاستلام ✅ لو عندك كلام تاني ابعته", reply_markup=m2)
         return
 
 @bot.message_handler(content_types=['photo'])
