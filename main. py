@@ -86,10 +86,8 @@ def all_cb(c):
         m2 = types.InlineKeyboardMarkup()
         b1 = btn("🔄 معاملة اخري", "again")
         b2 = btn("🛟 للشكوى والدعم", "support")
-        b3 = btn("🏠 الرجوع للقائمة الرئيسية", "main")
         m2.add(b1)
         m2.add(b2)
-        m2.add(b3)
         bot.send_message(u, "تم حل مشكلتك ✅ شكرا ليك 🙏", reply_markup=m2)
         bot.send_message(ADMIN, "تم ارسال تم حل المشكلة للزبون ✅")
         return
@@ -282,10 +280,8 @@ def txt_h(m):
         m3 = types.InlineKeyboardMarkup()
         b1 = btn("🛟 لمزيد من الشكاوي", "more_support")
         b2 = btn("🔄 معاملة اخري", "again")
-        b3 = btn("🏠 الرجوع للقائمة الرئيسية", "main")
         m3.add(b1)
         m3.add(b2)
-        m3.add(b3)
         bot.send_message(m.chat.id, "✅ تم الاستلام ✅\nاختر من القائمة 👇👇", reply_markup=m3)
         data[uid]["step"] = "closed"
         return
