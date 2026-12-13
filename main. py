@@ -5,7 +5,7 @@ import threading
 from flask import Flask
 import os
 
-TOKEN = "9184499113:AAEotwZv4ztXRvHemotB_nKvT54YTLl7bRo "
+TOKEN ="9184499113:AAEotwZv4ztXRvHemotB_nKvT54YTLl7bRo "
 ADMIN = 5350498285
 WALLET = "01210111960"
 BINANCE = "570980785"
