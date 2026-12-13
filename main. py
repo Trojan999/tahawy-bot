@@ -159,7 +159,6 @@ def all_cb(c):
         m2 = types.InlineKeyboardMarkup()
         m2.add(btn("🔄 معاملة اخري", "again"))
         m2.add(btn("🛟 للشكوى والدعم", "support"))
-        # شلت من هنا زرار الرجوع للقائمة الرئيسية
         bot.send_message(u, "❌ تم الرفض 😔 تواصل مع الدعم 🛟", reply_markup=m2)
         bot.send_message(cid, "تم الرفض ❌")
         if u in data: del data[u]
@@ -210,10 +209,10 @@ def txt_h(m):
     if m.text.startswith("/"): return
     st = data[uid].get("step")
     if st == "closed":
+        # بعد رد الدعم: شلت الرجوع للقائمة الرئيسية
         m2 = types.InlineKeyboardMarkup()
         m2.add(btn("🛟 لمزيد من الشكاوي", "more_support"))
         m2.add(btn("🔄 معاملة اخري", "again"))
-        m2.add(btn("🏠 الرجوع للقائمة الرئيسية", "main"))
         bot.send_message(m.chat.id, "اختر من القائمة 👇👇", reply_markup=m2)
         return
     if st == "id":
