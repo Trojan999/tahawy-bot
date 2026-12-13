@@ -4,9 +4,7 @@ import time
 import threading
 from flask import Flask
 import os
-
-# سيب سطر التوكن القديم بتاعك زي ما هو، متنسخوش من هنا
-TOKEN = "سيب التوكن بتاعك هنا زي ما هو"
+TOKEN ="9184499113:AAEotwZv4ztXRvHemotB_nKvT54YTLl7bRo"
 ADMIN = 5350498285
 WALLET = "01210111960"
 BINANCE = "570980785"
