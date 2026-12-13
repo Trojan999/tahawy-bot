@@ -5,7 +5,8 @@ import threading
 from flask import Flask
 import os
 
-TOKEN ="9184499113:AAEotwZv4ztXRvHemotB_nKvT54YTLl7bRo"
+# سيب سطر التوكن القديم بتاعك زي ما هو، متنسخوش من هنا
+TOKEN = "سيب التوكن بتاعك هنا زي ما هو"
 ADMIN = 5350498285
 WALLET = "01210111960"
 BINANCE = "570980785"
@@ -339,7 +340,7 @@ def ph_h(m):
             send_admin(uid)
             return
         d["step"] = "sender"
-        bot.send_message(m.chat.id, "📱 ابعت الرقم اللي بعت منو 📱")
+        bot.send_message(m.chat.id, "📱 اكتب الرقم اللي حولت منو 📱")
         return
 
 def send_admin(uid):
@@ -348,10 +349,10 @@ def send_admin(uid):
     cap = cap + "🎮 الباقة: " + d["pkg"] + "\n"
     cap = cap + "👤 الاسم: " + str(d.get("name", "-")) + "\n"
     cap = cap + "🆔 اليوزر: @" + str(d.get("user", "-")) + "\n"
-    cap = cap + "🔢 ID: " + d["pubg"] + "\n"
+    cap = cap + "🔢 ID: " + str(d.get("pubg", "-")) + "\n"
     cap = cap + "💳 الدفع: " + d["method"] + "\n"
     if d["method"] == "cash":
-        cap = cap + "📱 رقم التحويل: " + d.get("sender", "-")
+        cap = cap + "📱 الرقم اللي حول منو: " + str(d.get("sender", "-")) + "\n"
     try:
         bot.send_photo(ADMIN, d["prof"], caption="📸 بروفايل")
         bot.send_photo(ADMIN, d["trans"], caption=cap)
