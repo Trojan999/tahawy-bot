@@ -1,35 +1,80 @@
+import os
+import threading
+import time
+from flask import Flask
 import telebot
 from telebot import types
-import time
-import threading
-from flask import Flask
-import os
+
 TOKEN = "9184499113:AAEotwZv4ztXRvHemotB_nKvT54YTLl7bRo"
 ADMIN = 5350498285
 WALLET = "01210111960"
 BINANCE = "570980785"
 MYNUM = "01210111960"
+
+BANNER_PATH = "banner.jpg"
+BANNER_FILE_ID = None
+
 bot = telebot.TeleBot(TOKEN)
 data = {}
 app = Flask(__name__)
-@app.route('/')
+
+
+@app.route("/")
 def home():
     return "Bot is running!"
-CASH = {}
-CASH["30UC"] = 40
-CASH["60UC"] = 55
-CASH["325UC"] = 280
-CASH["660UC"] = 570
-CASH["1800UC"] = 1425
-USDT = {}
-USDT["30UC"] = "0.70"
-USDT["60UC"] = "1"
-USDT["325UC"] = "5"
-USDT["660UC"] = "10.1"
-USDT["1800UC"] = "25.3"
+
+
+CASH = {
+    "30UC": 40,
+    "60UC": 55,
+    "325UC": 280,
+    "660UC": 570,
+    "1800UC": 1425,
+}
+
+USDT = {
+    "30UC": "0.70",
+    "60UC": "1",
+    "325UC": "5",
+    "660UC": "10.1",
+    "1800UC": "25.3",
+}
+
+
 def btn(txt, cb):
-    b = types.InlineKeyboardButton(txt, callback_data=cb)
-    return b
+    return types.InlineKeyboardButton(txt, callback_data=cb)
+
+
+def send_step(cid, text, reply_markup=None):
+    global BANNER_FILE_ID
+    caption = "🎮 **TAHAWY STORE** 🎮\n" + text
+    try:
+        if BANNER_FILE_ID:
+            bot.send_photo(
+                cid,
+                BANNER_FILE_ID,
+                caption=caption,
+                parse_mode="Markdown",
+                reply_markup=reply_markup,
+            )
+            return
+        if os.path.exists(BANNER_PATH):
+            with open(BANNER_PATH, "rb") as photo:
+                sent = bot.send_photo(
+                    cid,
+                    photo,
+                    caption=caption,
+                    parse_mode="Markdown",
+                    reply_markup=reply_markup,
+                )
+                if sent.photo:
+                    BANNER_FILE_ID = sent.photo[-1].file_id
+            return
+    except Exception:
+        pass
+    bot.send_message(cid, caption, parse_mode="Markdown", reply_markup=reply_markup)
+
+
 def show_pkgs(cid):
     m = types.InlineKeyboardMarkup()
     m.row_width = 2
@@ -41,16 +86,20 @@ def show_pkgs(cid):
     m.add(b1, b2)
     m.add(b3, b4)
     m.add(b5)
-    t = "🎮 اختار الباقة اللي تناسبك 🎮"
-    bot.send_message(cid, t, reply_markup=m)
-@bot.message_handler(commands=['start'])
+    send_step(cid, "اختار الباقة اللي تناسبك 👇", reply_markup=m)
+
+
+@bot.message_handler(commands=["start"])
 def start(m):
     uid = m.from_user.id
-    data[uid] = {}
-    data[uid]["name"] = m.from_user.first_name
-    data[uid]["user"] = m.from_user.username
+    data[uid] = {
+        "name": m.from_user.first_name,
+        "user": m.from_user.username,
+    }
     show_pkgs(m.chat.id)
-@bot.message_handler(commands=['reply'])
+
+
+@bot.message_handler(commands=["reply"])
 def do_reply(m):
     if m.from_user.id != ADMIN:
         return
@@ -64,19 +113,23 @@ def do_reply(m):
             msg = msg[1:]
         if msg.startswith(" "):
             msg = msg[1:]
-        bot.send_message(u, msg)
+        send_step(u, msg)
         bot.send_message(ADMIN, "تم الرد ✅")
-    except:
+    except Exception:
         bot.send_message(ADMIN, "الايدي غلط ❌")
+
+
 @bot.callback_query_handler(func=lambda c: True)
 def all_cb(c):
     uid = c.from_user.id
     d = c.data
     cid = c.message.chat.id
     bot.answer_callback_query(c.id)
+
     if d == "main":
         show_pkgs(cid)
         return
+
     if d.startswith("admin_solved_"):
         if uid != ADMIN:
             return
@@ -88,9 +141,10 @@ def all_cb(c):
         b2 = btn("🛟 للشكوى والدعم", "support")
         m2.add(b1)
         m2.add(b2)
-        bot.send_message(u, "تم حل مشكلتك ✅ شكرا ليك 🙏", reply_markup=m2)
+        send_step(u, "تم حل مشكلتك ✅ شكرا ليك 🙏", reply_markup=m2)
         bot.send_message(ADMIN, "تم ارسال تم حل المشكلة للزبون ✅")
         return
+
     if d.startswith("admin_end_"):
         if uid != ADMIN:
             return
@@ -99,65 +153,77 @@ def all_cb(c):
             data[u]["step"] = "closed"
         bot.send_message(ADMIN, "تم انهاء المحادثة بصمت 🔒")
         return
+
     if d.startswith("admin_reply_"):
         if uid != ADMIN:
             return
         u = int(d[12:])
-        data[ADMIN] = {}
-        data[ADMIN]["step"] = "admin_reply"
-        data[ADMIN]["reply_to"] = u
+        data[ADMIN] = {
+            "step": "admin_reply",
+            "reply_to": u,
+        }
         bot.send_message(ADMIN, "✍️ اكتب ردك للزبون")
         return
+
     if d == "more_support":
+        data[uid] = data.get(uid, {})
         data[uid]["step"] = "support"
-        bot.send_message(cid, "🛟 اكتب الشكوى الجديدة 🛟")
+        send_step(cid, "🛟 اكتب الشكوى الجديدة 🛟")
         return
+
     if d.startswith("pkg_"):
         pkg = d[4:]
-        nm = c.from_user.first_name
-        un = c.from_user.username
-        data[uid] = {}
-        data[uid]["pkg"] = pkg
-        data[uid]["name"] = nm
-        data[uid]["user"] = un
+        data[uid] = {
+            "pkg": pkg,
+            "name": c.from_user.first_name,
+            "user": c.from_user.username,
+        }
         m = types.InlineKeyboardMarkup()
         b1 = btn("💳 محفظة كاش", "pay_cash")
         b2 = btn("🟡 باينانس", "pay_binance")
         m.add(b1)
         m.add(b2)
-        t = "✅ اختارت " + pkg + " 🎮"
-        bot.send_message(cid, t, reply_markup=m)
+        send_step(cid, "✅ اختارت " + pkg + " 🎮\nاختار وسيلة الدفع:", reply_markup=m)
         return
+
     if d == "pay_cash":
+        data[uid] = data.get(uid, {})
         data[uid]["method"] = "cash"
-        t = "💳 محفظة كاش 💳\n"
-        t = t + "🎮 30UC ب 40 جنيه\n"
-        t = t + "🎮 60UC ب 55 جنيه\n"
-        t = t + "🔥 325UC ب 280 جنيه\n"
-        t = t + "💎 660UC ب 570 جنيه\n"
-        t = t + "👑 1800UC ب 1425 جنيه\n"
-        bot.send_message(cid, t)
+        t = (
+            "💳 محفظة كاش 💳\n"
+            "🎮 30UC ب 40 جنيه\n"
+            "🎮 60UC ب 55 جنيه\n"
+            "🔥 325UC ب 280 جنيه\n"
+            "💎 660UC ب 570 جنيه\n"
+            "👑 1800UC ب 1425 جنيه\n\n"
+            "🆔 ابعت الايدي بتاعك"
+        )
         m2 = types.InlineKeyboardMarkup()
         b = btn("🏠 الرجوع للقائمة الرئيسية", "main")
         m2.add(b)
-        bot.send_message(cid, "🆔 ابعت الايدي بتاعك", reply_markup=m2)
+        send_step(cid, t, reply_markup=m2)
         data[uid]["step"] = "id"
         return
+
     if d == "pay_binance":
+        data[uid] = data.get(uid, {})
         data[uid]["method"] = "binance"
-        t = "🟡 باينانس 🟡\n"
-        t = t + "🎮 30UC = 0.70 USDT\n"
-        t = t + "🎮 60UC = 1 USDT\n"
-        t = t + "🔥 325UC = 5 USDT\n"
-        t = t + "💎 660UC = 10.1 USDT\n"
-        t = t + "👑 1800UC = 25.3 USDT\n"
-        bot.send_message(cid, t)
+        t = (
+            "🟡 باينانس 🟡\n"
+            "🎮 30UC = 0.70 USDT\n"
+            "🎮 60UC = 1 USDT\n"
+            "🔥 325UC = 5 USDT\n"
+            "💎 660UC = 10.1 USDT\n"
+            "👑 1800UC = 25.3 USDT\n\n"
+            "🆔 ابعت الايدي بتاعك"
+        )
         m2 = types.InlineKeyboardMarkup()
         b = btn("🏠 الرجوع للقائمة الرئيسية", "main")
         m2.add(b)
-        bot.send_message(cid, "🆔 ابعت الايدي بتاعك", reply_markup=m2)
+        send_step(cid, t, reply_markup=m2)
         data[uid]["step"] = "id"
         return
+
     if d.startswith("confirm_"):
         u = int(d[8:])
         m2 = types.InlineKeyboardMarkup()
@@ -165,17 +231,20 @@ def all_cb(c):
         b2 = btn("🛟 للشكوى والدعم", "support")
         m2.add(b1)
         m2.add(b2)
-        t = "🎉🎊 مبروووك تم الشحن 🎉🎊\n"
-        t = t + "🥳🥳🥳🥳🥳🥳\n"
-        t = t + "🎮🎈🎆✨🔥💎👑\n"
-        t = t + "شكرا لانتظارك 🙏❤️\n"
-        t = t + "نتمنا تزورنا تاني 🥰\n"
-        t = t + "لمتابعة الخصومات والعروض 🎁🎁"
-        bot.send_message(u, t, reply_markup=m2)
+        t = (
+            "🎉🎊 مبروووك تم الشحن 🎉🎊\n"
+            "🥳🥳🥳🥳🥳🥳\n"
+            "🎮🎈🎆✨🔥💎👑\n"
+            "شكرا لانتظارك 🙏❤️\n"
+            "نتمنا تزورنا تاني 🥰\n"
+            "لمتابعة الخصومات والعروض 🎁🎁"
+        )
+        send_step(u, t, reply_markup=m2)
         bot.send_message(cid, "تم التأكيد ✅")
         if u in data:
             del data[u]
         return
+
     if d.startswith("reject_"):
         u = int(d[7:])
         m2 = types.InlineKeyboardMarkup()
@@ -185,34 +254,37 @@ def all_cb(c):
         m2.add(b1)
         m2.add(b2)
         m2.add(b3)
-        t = "❌ تم الرفض 😔 تواصل مع الدعم 🛟"
-        bot.send_message(u, t, reply_markup=m2)
+        send_step(u, "❌ تم الرفض 😔 تواصل مع الدعم 🛟", reply_markup=m2)
         bot.send_message(cid, "تم الرفض ❌")
         if u in data:
             del data[u]
         return
+
     if d == "again":
         show_pkgs(cid)
         return
+
     if d == "support":
-        data[uid] = {}
-        data[uid]["name"] = c.from_user.first_name
-        data[uid]["user"] = c.from_user.username
-        data[uid]["step"] = "support"
-        t = "🛟 اكتب شكوتك 🛟\n"
-        t = t + "📱 او كلمنا واتساب: " + MYNUM
+        data[uid] = {
+            "name": c.from_user.first_name,
+            "user": c.from_user.username,
+            "step": "support",
+        }
+        t = "🛟 اكتب شكوتك 🛟\n📱 او كلمنا واتساب: " + MYNUM
         m2 = types.InlineKeyboardMarkup()
         b = btn("🏠 الرجوع للقائمة الرئيسية", "main")
         m2.add(b)
-        bot.send_message(cid, t, reply_markup=m2)
+        send_step(cid, t, reply_markup=m2)
         return
-@bot.message_handler(content_types=['text'])
+
+
+@bot.message_handler(content_types=["text"])
 def txt_h(m):
     uid = m.from_user.id
     if uid == ADMIN:
         if uid in data and data[uid].get("step") == "admin_reply":
             u2 = data[uid].get("reply_to")
-            bot.send_message(u2, "💬 رد الدعم: " + m.text)
+            send_step(u2, "💬 رد الدعم: " + m.text)
             bot.send_message(ADMIN, "تم الرد ✅")
             data[uid] = {}
             return
@@ -222,17 +294,20 @@ def txt_h(m):
                 try:
                     part = orig.split("الايدي:")[1]
                     u2 = int(part.split("\n")[0].strip())
-                    bot.send_message(u2, "💬 رد الدعم: " + m.text)
+                    send_step(u2, "💬 رد الدعم: " + m.text)
                     bot.send_message(ADMIN, "تم الرد ✅")
                     return
-                except:
+                except Exception:
                     pass
         return
+
     if uid not in data:
         return
     if m.text.startswith("/"):
         return
+
     st = data[uid].get("step")
+
     if st == "closed":
         m2 = types.InlineKeyboardMarkup()
         b1 = btn("🛟 لمزيد من الشكاوي", "more_support")
@@ -241,29 +316,34 @@ def txt_h(m):
         m2.add(b1)
         m2.add(b2)
         m2.add(b3)
-        bot.send_message(m.chat.id, "اختر من القائمة 👇👇", reply_markup=m2)
+        send_step(m.chat.id, "اختر من القائمة 👇👇", reply_markup=m2)
         return
+
     if st == "id":
         data[uid]["pubg"] = m.text
         data[uid]["step"] = "profile"
         m2 = types.InlineKeyboardMarkup()
         b = btn("🏠 الرجوع للقائمة الرئيسية", "main")
         m2.add(b)
-        bot.send_message(m.chat.id, "📸 ابعت اسكرين لبروفايلك 📸", reply_markup=m2)
+        send_step(m.chat.id, "📸 ابعت اسكرين لبروفايلك 📸", reply_markup=m2)
         return
+
     if st == "sender":
         data[uid]["sender"] = m.text
         send_admin(uid)
         return
+
     if st == "support":
         nm = data[uid].get("name", "-")
         un = data[uid].get("user", "-")
-        t = "🛟 شكوى جديدة 🛟\n"
-        t = t + "👤 الاسم: " + str(nm) + "\n"
-        t = t + "🆔 اليوزر: @" + str(un) + "\n"
-        t = t + "🔢 الايدي: " + str(uid) + "\n"
-        t = t + "📱 رقمي: " + MYNUM + "\n"
-        t = t + "💬 الشكوى: " + m.text
+        t = (
+            "🛟 شكوى جديدة 🛟\n"
+            "👤 الاسم: " + str(nm) + "\n"
+            "🆔 اليوزر: @" + str(un) + "\n"
+            "🔢 الايدي: " + str(uid) + "\n"
+            "📱 رقمي: " + MYNUM + "\n"
+            "💬 الشكوى: " + m.text
+        )
         m2 = types.InlineKeyboardMarkup()
         b1 = btn("✍️ رد", "admin_reply_" + str(uid))
         b2 = btn("✅ تم حل المشكلة", "admin_solved_" + str(uid))
@@ -273,64 +353,74 @@ def txt_h(m):
         m2.add(b3)
         bot.send_message(ADMIN, t, reply_markup=m2)
         bot.send_message(ADMIN, "/reply " + str(uid) + " _")
-        data[ADMIN] = {}
-        data[ADMIN]["step"] = "admin_reply"
-        data[ADMIN]["reply_to"] = uid
+        data[ADMIN] = {
+            "step": "admin_reply",
+            "reply_to": uid,
+        }
         bot.send_message(ADMIN, "✍️ اكتب ردك للزبون ✍️")
         m3 = types.InlineKeyboardMarkup()
         b1 = btn("🛟 لمزيد من الشكاوي", "more_support")
         b2 = btn("🔄 معاملة اخري", "again")
         m3.add(b1)
         m3.add(b2)
-        bot.send_message(m.chat.id, "✅ تم الاستلام ✅\nاختر من القائمة 👇👇", reply_markup=m3)
+        send_step(m.chat.id, "✅ تم الاستلام ✅\nاختر من القائمة 👇👇", reply_markup=m3)
         data[uid]["step"] = "closed"
         return
-@bot.message_handler(content_types=['photo'])
+
+
+@bot.message_handler(content_types=["photo"])
 def ph_h(m):
     uid = m.from_user.id
     if uid not in data:
         return
     st = data[uid].get("step")
     d = data[uid]
+
     if st == "profile":
         d["prof"] = m.photo[-1].file_id
         pkg = d["pkg"]
         if d["method"] == "cash":
             amt = str(CASH[pkg])
-            t = "💸 حول " + amt + " جنيه\n"
-            t = t + "💳 محفظة: " + WALLET + "\n"
+            t = "💸 حول " + amt + " جنيه\n💳 محفظة: " + WALLET + "\n📸 ابعت اسكرين التحويل 📸"
         else:
             amt = USDT[pkg]
-            t = "💸 حول " + amt + " USDT\n"
-            t = t + "🟡 باينانس: " + BINANCE + "\n"
+            t = "💸 حول " + amt + " USDT\n🟡 باينانس: " + BINANCE + "\n📸 ابعت اسكرين التحويل 📸"
         m2 = types.InlineKeyboardMarkup()
         b = btn("🏠 الرجوع للقائمة الرئيسية", "main")
         m2.add(b)
-        bot.send_message(m.chat.id, t + "📸 ابعت اسكرين التحويل 📸", reply_markup=m2)
+        send_step(m.chat.id, t, reply_markup=m2)
         d["step"] = "transfer"
         return
+
     if st == "transfer":
         d["trans"] = m.photo[-1].file_id
         if d["method"] == "binance":
             send_admin(uid)
             return
         d["step"] = "sender"
-        bot.send_message(m.chat.id, "📱 ابعت الرقم اللي بعت منو 📱")
+        m2 = types.InlineKeyboardMarkup()
+        b = btn("🏠 الرجوع للقائمة الرئيسية", "main")
+        m2.add(b)
+        send_step(m.chat.id, "📱 ابعت الرقم اللي بعت منو 📱", reply_markup=m2)
         return
+
+
 def send_admin(uid):
     d = data[uid]
-    cap = "🆕 طلب جديد 🆕\n"
-    cap = cap + "🎮 الباقة: " + d["pkg"] + "\n"
-    cap = cap + "👤 الاسم: " + str(d.get("name", "-")) + "\n"
-    cap = cap + "🆔 اليوزر: @" + str(d.get("user", "-")) + "\n"
-    cap = cap + "🔢 ID: " + d["pubg"] + "\n"
-    cap = cap + "💳 الدفع: " + d["method"] + "\n"
+    cap = (
+        "🆕 طلب جديد 🆕\n"
+        "🎮 الباقة: " + d["pkg"] + "\n"
+        "👤 الاسم: " + str(d.get("name", "-")) + "\n"
+        "🆔 اليوزر: @" + str(d.get("user", "-")) + "\n"
+        "🔢 ID: " + d["pubg"] + "\n"
+        "💳 الدفع: " + d["method"] + "\n"
+    )
     if d["method"] == "cash":
         cap = cap + "📱 رقم التحويل: " + d.get("sender", "-")
     try:
         bot.send_photo(ADMIN, d["prof"], caption="📸 بروفايل")
         bot.send_photo(ADMIN, d["trans"], caption=cap)
-    except:
+    except Exception:
         pass
     m = types.InlineKeyboardMarkup()
     cb1 = "confirm_" + str(uid)
@@ -345,9 +435,14 @@ def send_admin(uid):
     b2 = btn("🛟 للشكوى والدعم", "support")
     m2.add(b1)
     m2.add(b2)
-    bot.send_message(uid, "⏳ تم استلام طلبك وجاري مراجعة البيانات 🔍", reply_markup=m2)
-    bot.send_message(uid, "⏱️ الوقت المقدر من 1 الي 10 دقائق كحد اقصي ⏰")
+    send_step(
+        uid,
+        "⏳ تم استلام طلبك وجاري مراجعة البيانات 🔍\n⏱️ الوقت المقدر من 1 الي 10 دقائق كحد اقصي ⏰",
+        reply_markup=m2,
+    )
     d["step"] = "wait"
+
+
 def run_bot():
     while True:
         try:
@@ -355,7 +450,10 @@ def run_bot():
         except Exception as e:
             print("retry", e)
             time.sleep(5)
+
+
 threading.Thread(target=run_bot, daemon=True).start()
+
 if __name__ == "__main__":
     port = int(os.environ.get("PORT", 10000))
     app.run(host="0.0.0.0", port=port)
