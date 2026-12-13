@@ -4,7 +4,7 @@ import time
 import threading
 from flask import Flask
 import os
-TOKEN ="9184499113:AAEotwZv4ztXRvHemotB_nKvT54YTLl7bRo"
+TOKEN = "9184499113:AAEotwZv4ztXRvHemotB_nKvT54YTLl7bRo"
 ADMIN = 5350498285
 WALLET = "01210111960"
 BINANCE = "570980785"
@@ -177,7 +177,6 @@ def all_cb(c):
         m2.add(btn("🏠 الرجوع للقائمة الرئيسية", "main"))
         bot.send_message(cid, t, reply_markup=m2)
         return
-    # --- الجديد هنا ---
     if d == "edit_number":
         data[uid]["step"] = "sender"
         bot.send_message(cid, "📱 اكتب الرقم الصح اللي حولت منو:")
@@ -225,6 +224,7 @@ def txt_h(m):
         bot.send_message(m.chat.id, "📸 ابعت اسكرين لبروفايلك 📸", reply_markup=m2)
         return
     if st == "sender":
+        # دي بتاعة الكاش بس، باينانس مش هيوصل هنا
         data[uid]["sender"] = m.text
         data[uid]["step"] = "confirm_number"
         m2 = types.InlineKeyboardMarkup()
@@ -264,11 +264,11 @@ def ph_h(m):
         pkg = d["pkg"]
         if d["method"] == "cash":
             amt = str(CASH[pkg])
-            # رسالة واحدة فيها كل حاجة
             t = f"💸 حول {amt} جنيه\n💳 محفظة: {WALLET}\n\n📸 ابعت اسكرين التحويل\n📱 واكتب الرقم اللي هتحول منو\n\nابعت السكرين الأول 👇"
         else:
+            # باينانس: شلت منه اكتب الاسم والايدي
             amt = USDT[pkg]
-            t = f"💸 حول {amt} USDT\n🟡 باينانس: {BINANCE}\n\n📸 ابعت اسكرين التحويل\n📱 واكتب الاسم / ID اللي هتحول منو\n\nابعت السكرين الأول 👇"
+            t = f"💸 حول {amt} USDT\n🟡 باينانس: {BINANCE}\n\n📸 ابعت اسكرين التحويل 👇"
         m2 = types.InlineKeyboardMarkup()
         m2.add(btn("🏠 الرجوع للقائمة الرئيسية", "main"))
         bot.send_message(m.chat.id, t, reply_markup=m2)
@@ -277,9 +277,10 @@ def ph_h(m):
     if st == "transfer":
         d["trans"] = m.photo[-1].file_id
         if d["method"] == "binance":
-            d["step"] = "sender"
-            bot.send_message(m.chat.id, "📱 اكتب الاسم / ID اللي حولت منو:")
+            # باينانس: شلت منه اكتب الاسم والايدي + شلت منه تأكيد الرقم، يبعت للأدمن على طول
+            send_admin(uid)
             return
+        # كاش: زي ما هو
         d["step"] = "sender"
         bot.send_message(m.chat.id, "📱 دلوقتي اكتب الرقم اللي حولت منو:")
         return
@@ -294,8 +295,6 @@ def send_admin(uid):
     cap = cap + "💳 الدفع: " + d["method"] + "\n"
     if d["method"] == "cash":
         cap = cap + "📱 الرقم اللي حول منو: " + str(d.get("sender", "-")) + "\n"
-    else:
-        cap = cap + "📱 اللي حول منو: " + str(d.get("sender", "-")) + "\n"
     try:
         bot.send_photo(ADMIN, d["prof"], caption="📸 بروفايل")
         bot.send_photo(ADMIN, d["trans"], caption=cap)
