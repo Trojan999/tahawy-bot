@@ -4,7 +4,8 @@ import time
 import threading
 from flask import Flask
 import os
-TOKEN = "9184499113:AAEotwZv4ztXRvHemotB_nKvT54YTLl7bRo"
+# سيب سطر التوكن القديم بتاعك زي ما هو
+TOKEN = "سيب التوكن بتاعك هنا"
 ADMIN = 5350498285
 WALLET = "01210111960"
 BINANCE = "570980785"
@@ -159,7 +160,7 @@ def all_cb(c):
         m2 = types.InlineKeyboardMarkup()
         m2.add(btn("🔄 معاملة اخري", "again"))
         m2.add(btn("🛟 للشكوى والدعم", "support"))
-        m2.add(btn("🏠 الرجوع للقائمة الرئيسية", "main"))
+        # شلت من هنا زرار الرجوع للقائمة الرئيسية
         bot.send_message(u, "❌ تم الرفض 😔 تواصل مع الدعم 🛟", reply_markup=m2)
         bot.send_message(cid, "تم الرفض ❌")
         if u in data: del data[u]
@@ -224,7 +225,6 @@ def txt_h(m):
         bot.send_message(m.chat.id, "📸 ابعت اسكرين لبروفايلك 📸", reply_markup=m2)
         return
     if st == "sender":
-        # دي بتاعة الكاش بس، باينانس مش هيوصل هنا
         data[uid]["sender"] = m.text
         data[uid]["step"] = "confirm_number"
         m2 = types.InlineKeyboardMarkup()
@@ -266,7 +266,6 @@ def ph_h(m):
             amt = str(CASH[pkg])
             t = f"💸 حول {amt} جنيه\n💳 محفظة: {WALLET}\n\n📸 ابعت اسكرين التحويل\n📱 واكتب الرقم اللي هتحول منو\n\nابعت السكرين الأول 👇"
         else:
-            # باينانس: شلت منه اكتب الاسم والايدي
             amt = USDT[pkg]
             t = f"💸 حول {amt} USDT\n🟡 باينانس: {BINANCE}\n\n📸 ابعت اسكرين التحويل 👇"
         m2 = types.InlineKeyboardMarkup()
@@ -277,10 +276,8 @@ def ph_h(m):
     if st == "transfer":
         d["trans"] = m.photo[-1].file_id
         if d["method"] == "binance":
-            # باينانس: شلت منه اكتب الاسم والايدي + شلت منه تأكيد الرقم، يبعت للأدمن على طول
             send_admin(uid)
             return
-        # كاش: زي ما هو
         d["step"] = "sender"
         bot.send_message(m.chat.id, "📱 دلوقتي اكتب الرقم اللي حولت منو:")
         return
