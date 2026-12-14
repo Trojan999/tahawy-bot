@@ -295,22 +295,29 @@ def ph_h(m):
 
 def send_admin(uid):
     d = data[uid]
+    un = d.get("user")
+    if un is None or str(un) == "None":
+        un_txt = "مفيش يوزر"
+    else:
+        un_txt = "@" + str(un)
     cap = "🆕 طلب جديد 🆕\n"
     cap = cap + "🎮 الباقة: " + d["pkg"] + "\n"
     cap = cap + "👤 الاسم: " + str(d.get("name", "-")) + "\n"
-    cap = cap + "🆔 اليوزر: @" + str(d.get("user", "-")) + "\n"
+    cap = cap + "🆔 اليوزر: " + un_txt + "\n"
     cap = cap + "🔢 ID: " + str(d.get("pubg", "-")) + "\n"
     cap = cap + "💳 الدفع: " + d["method"] + "\n"
     if d["method"] == "cash":
         cap = cap + "📱 الرقم اللي حول منو: " + str(d.get("sender", "-")) + "\n"
-    try:
-        bot.send_photo(ADMIN, d["prof"], caption="📸 بروفايل")
-        bot.send_photo(ADMIN, d["trans"], caption=cap)
-    except: pass
     m = types.InlineKeyboardMarkup()
     m.add(btn("✅ نعم تم الشحن", "confirm_" + str(uid)))
     m.add(btn("❌ رفض", "reject_" + str(uid)))
-    bot.send_message(ADMIN, cap, reply_markup=m)
+    try:
+        bot.send_photo(ADMIN, d["prof"], caption="📸 بروفايل")
+    except: pass
+    try:
+        bot.send_photo(ADMIN, d["trans"], caption=cap, reply_markup=m)
+    except:
+        bot.send_message(ADMIN, cap, reply_markup=m)
     m2 = types.InlineKeyboardMarkup()
     m2.add(btn("🔄 معاملة اخري", "again"))
     m2.add(btn("🛟 للشكوى والدعم", "support"))
