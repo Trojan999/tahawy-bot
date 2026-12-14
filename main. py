@@ -8,7 +8,6 @@ import json
 import urllib.request
 from datetime import datetime, timedelta, date
 import zoneinfo
-import shutil
 
 TOKEN = "9184499113:AAEotwZv4ztXRvHemotB_nKvT54YTLl7bRo"
 ADMIN = 5350498285
@@ -27,10 +26,17 @@ app = Flask(__name__)
 def home():
     return "Bot is running!"
 
-@app.route('/disk')
-def disk():
-    total, used, free = shutil.disk_usage("/")
-    return f"Total: {total//1024//1024} MB<br>Used: {used//1024//1024} MB<br>Free: {free//1024//1024} MB"
+def get_my_size():
+    total = 0
+    for root, dirs, files in os.walk("."):
+        if ".git" in root:
+            continue
+        for f in files:
+            try:
+                total += os.path.getsize(os.path.join(root, f))
+            except:
+                pass
+    return total
 
 CASH = {}
 CASH["30UC"] = 40
@@ -227,8 +233,10 @@ def admin_cmd(m):
 def disk_cmd(m):
     if m.from_user.id != ADMIN:
         return
-    total, used, free = shutil.disk_usage("/")
-    bot.send_message(ADMIN, f"💾 المساحة في Render:\n\nالكلي: {total//1024//1024} MB\nالمستخدم: {used//1024//1024} MB\nالباقي: {free//1024//1024} MB")
+    size = get_my_size()
+    kb = size / 1024
+    mb = kb / 1024
+    bot.send_message(ADMIN, f"💾 مساحتك انت:\n\nحجم ملفات البوت بتاعك: {kb:.1f} KB\nيعني حوالي {mb:.2f} MB\n\nملفاتك صغيرة جدًا ومش واخدة مساحة خالص ✅")
 
 @bot.message_handler(commands=['reply'])
 def do_reply(m):
