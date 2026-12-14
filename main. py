@@ -126,7 +126,7 @@ def all_cb(c):
         data[uid]["user"] = c.from_user.username
         m = types.InlineKeyboardMarkup()
         m.add(btn("💳 محفظة كاش", "pay_cash"))
-        m.add(btn("🟡 باينانس", "pay_binance"))
+        m.add(btn("🟡 Binance", "pay_binance"))
         t = "✅ اختارت " + pkg + " 🎮\n🔥 TAHAWY STORE 🔥\n👇 اختار طريقة الدفع 👇"
         try: bot.send_photo(cid, PHOTO_URL, caption=t, reply_markup=m)
         except: bot.send_message(cid, t, reply_markup=m)
@@ -144,17 +144,13 @@ def all_cb(c):
         return
     if d == "pay_binance":
         data[uid]["method"] = "binance"
-        t = "🟡 باينانس 🟡\n🎮 30UC = 0.70 USDT\n🎮 60UC = 1 USDT\n🔥 325UC = 5 USDT\n💎 660UC = 10.1 USDT\n👑 1800UC = 25.3 USDT\n\nامشي على الخطوات في الصورة دي 👇\n1- دوس Pay\n2- دوس إرسال\n3- اختار إرسال إلى مستخدم Binance\n4- اكتب الـ ID ده: 570980785\nمتحولش على عنوان ولا شبكة، بالـ ID بس"
+        bot.send_message(cid, "🟡 Binance 🟡\n🎮 30UC = 0.70 USDT\n🎮 60UC = 1 USDT\n🔥 325UC = 5 USDT\n💎 660UC = 10.1 USDT\n👑 1800UC = 25.3 USDT\n")
         m2 = types.InlineKeyboardMarkup()
         m2.add(btn("🏠 الرجوع للقائمة الرئيسية", "main"))
         try:
-            bot.send_photo(cid, BINANCE_PHOTO_URL, caption=t, reply_markup=m2)
+            bot.send_photo(cid, ID_PHOTO_URL, caption="🆔 ابعت الايدي بتاعك\n👆 الايدي هو اللي متعلم عليه في الصورة", reply_markup=m2)
         except:
-            bot.send_message(cid, t, reply_markup=m2)
-        try:
-            bot.send_photo(cid, ID_PHOTO_URL, caption="🆔 ابعت الايدي بتاعك\n👆 الايدي هو اللي متعلم عليه في الصورة")
-        except:
-            bot.send_message(cid, "🆔 ابعت الايدي بتاعك")
+            bot.send_message(cid, "🆔 ابعت الايدي بتاعك", reply_markup=m2)
         data[uid]["step"] = "id"
         return
     if d.startswith("confirm_"):
@@ -274,12 +270,18 @@ def ph_h(m):
         if d["method"] == "cash":
             amt = str(CASH[pkg])
             t = f"💸 حول {amt} جنيه\n💳 محفظة: {WALLET}\n\n📸 ابعت اسكرين التحويل\n📱 واكتب الرقم اللي هتحول منو\n\nابعت السكرين الأول 👇"
+            m2 = types.InlineKeyboardMarkup()
+            m2.add(btn("🏠 الرجوع للقائمة الرئيسية", "main"))
+            bot.send_message(m.chat.id, t, reply_markup=m2)
         else:
             amt = USDT[pkg]
-            t = f"💸 حول {amt} USDT\n🟡 باينانس: {BINANCE}\n\n📸 ابعت اسكرين التحويل 👇"
-        m2 = types.InlineKeyboardMarkup()
-        m2.add(btn("🏠 الرجوع للقائمة الرئيسية", "main"))
-        bot.send_message(m.chat.id, t, reply_markup=m2)
+            t1 = f"💸 حول {amt} USDT\n🟡 Binance: {BINANCE}"
+            bot.send_message(m.chat.id, t1)
+            t2 = "امشي على الخطوات في الصورة دي 👇\n1- دوس Pay\n2- دوس إرسال\n3- اختار إرسال إلى مستخدم Binance\n4- اكتب الـ ID ده: 570980785\nمتحولش على عنوان ولا شبكة، بالـ ID بس\n\n📸 ابعت اسكرين التحويل 👇"
+            try:
+                bot.send_photo(m.chat.id, BINANCE_PHOTO_URL, caption=t2)
+            except:
+                bot.send_message(m.chat.id, t2)
         d["step"] = "transfer"
         return
     if st == "transfer":
