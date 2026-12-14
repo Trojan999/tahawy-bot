@@ -145,28 +145,29 @@ def is_customer_blocked(uid):
 
 def admin_status_line():
     closed, reason, left, prayer = get_closure_status()
+    # 5 حالات
     if not state["bot_enabled"]:
-        return "🔴 حالة البوت: متوقف"
+        return "⚫ حالة البوت: متوقف نهائي"
     if state["maintenance_until"] and now_cairo() < state["maintenance_until"]:
-        return f"🟡 حالة البوت: متوقف مؤقتًا - التطوير\n⏳ المتبقي: {fmt_left(left)} دقيقة"
-    if closed and reason == "prayer":
-        return f"🟡 حالة البوت: متوقف مؤقتًا - التطوير\n⏳ المتبقي: {fmt_left(left)} دقيقة"
-    if closed and reason == "night":
-        return "🔴 حالة البوت: متوقف - خارج مواعيد العمل"
+        return f"🟡 حالة البوت: صيانة\n⏳ المتبقي: {fmt_left(left)} دقيقة"
+    if closed and reason in ["prayer", "night"]:
+        if reason == "prayer":
+            return f"🔴 حالة البوت: متوقف مؤقتًا\n⏳ المتبقي: {fmt_left(left)} دقيقة"
+        return "🔴 حالة البوت: متوقف مؤقتًا - خارج مواعيد العمل"
     if not state["auto_mode"]:
-        return "🔵 حالة البوت: يعمل - الوضع اليدوي - مفتوح دائمًا"
-    return "🟢 حالة البوت: يعمل - الوضع التلقائي"
+        return "🔵 حالة البوت: يدوي - يعمل 24 ساعة"
+    return "🟢 حالة البوت: يعمل تلقائي"
 
 def admin_panel_markup():
     m = types.InlineKeyboardMarkup()
     closed, reason, left, prayer = get_closure_status()
     if closed and reason == "prayer":
         m.add(types.InlineKeyboardButton("🔓 تخطي التوقف للصلاة", callback_data="adm_skip_prayer"))
-    m.add(types.InlineKeyboardButton("🛠️ 20 دقيقة صيانة", callback_data="adm_maintenance_20"))
-    m.add(types.InlineKeyboardButton("✅ تفعيل الوضع التلقائي", callback_data="adm_auto_on"))
-    m.add(types.InlineKeyboardButton("❌ إيقاف الوضع التلقائي", callback_data="adm_auto_off"))
-    m.add(types.InlineKeyboardButton("▶️ تشغيل البوت", callback_data="adm_bot_on"))
-    m.add(types.InlineKeyboardButton("⏹️ إيقاف البوت", callback_data="adm_bot_off"))
+    m.add(types.InlineKeyboardButton("🟡 20 دقيقة صيانة", callback_data="adm_maintenance_20"))
+    m.add(types.InlineKeyboardButton("🟢 تفعيل الوضع التلقائي", callback_data="adm_auto_on"))
+    m.add(types.InlineKeyboardButton("🔴 إيقاف الوضع التلقائي", callback_data="adm_auto_off"))
+    m.add(types.InlineKeyboardButton("🔵 تشغيل البوت يدوي", callback_data="adm_bot_on"))
+    m.add(types.InlineKeyboardButton("⚫ إيقاف البوت", callback_data="adm_bot_off"))
     return m
 
 def send_admin_panel(text_prefix="لوحة تحكم البوت"):
@@ -257,25 +258,29 @@ def all_cb(c):
             return
         if d == "adm_auto_on":
             state["auto_mode"] = True
+            state["bot_enabled"] = True
             state["maintenance_until"] = None
-            bot.send_message(ADMIN, "تم تفعيل الوضع التلقائي ✅ - تم إلغاء الصيانة")
+            bot.send_message(ADMIN, "تم تفعيل الوضع التلقائي 🟢 - تم إلغاء الصيانة وتشغيل البوت")
             send_admin_panel("تم التحديث")
             return
         if d == "adm_auto_off":
             state["auto_mode"] = False
+            state["bot_enabled"] = True
             state["maintenance_until"] = None
-            bot.send_message(ADMIN, "تم إيقاف الوضع التلقائي - البوت الآن مفتوح دائمًا 🔵 - تم إلغاء الصيانة")
+            bot.send_message(ADMIN, "تم إيقاف الوضع التلقائي 🔵 - البوت الآن يعمل 24 ساعة - تم إلغاء الصيانة")
             send_admin_panel("تم التحديث")
             return
         if d == "adm_bot_on":
             state["bot_enabled"] = True
+            state["auto_mode"] = False
             state["maintenance_until"] = None
-            bot.send_message(ADMIN, "تم تشغيل البوت ▶️ - تم إلغاء الصيانة")
+            bot.send_message(ADMIN, "تم تشغيل البوت يدوي 🔵 - يعمل الآن 24 ساعة - تم إلغاء أي إيقاف مؤقت")
             send_admin_panel("تم التحديث")
             return
         if d == "adm_bot_off":
             state["bot_enabled"] = False
-            bot.send_message(ADMIN, "تم إيقاف البوت ⏹️")
+            state["maintenance_until"] = None
+            bot.send_message(ADMIN, "تم إيقاف البوت ⚫")
             send_admin_panel("تم التحديث")
             return
 
