@@ -10,6 +10,7 @@ WALLET = "01210111960"
 BINANCE = "570980785"
 MYNUM = "01210111960"
 PHOTO_URL = "https://i.postimg.cc/fbJj2Vvd/IMG-20261213-102758-019.jpg"
+ID_PHOTO_URL = "https://i.postimg.cc/3N1T4nNn/Screenshot-2026-12-13-21-08-32-596-com-google-android-googlequicksearchbox.jpg"
 
 bot = telebot.TeleBot(TOKEN)
 data = {}
@@ -134,7 +135,10 @@ def all_cb(c):
         bot.send_message(cid, "💳 محفظة كاش 💳\n🎮 30UC ب 40 جنيه\n🎮 60UC ب 55 جنيه\n🔥 325UC ب 280 جنيه\n💎 660UC ب 570 جنيه\n👑 1800UC ب 1425 جنيه\n")
         m2 = types.InlineKeyboardMarkup()
         m2.add(btn("🏠 الرجوع للقائمة الرئيسية", "main"))
-        bot.send_message(cid, "🆔 ابعت الايدي بتاعك", reply_markup=m2)
+        try:
+            bot.send_photo(cid, ID_PHOTO_URL, caption="🆔 ابعت الايدي بتاعك\n👆 الايدي هو اللي متعلم عليه في الصورة", reply_markup=m2)
+        except:
+            bot.send_message(cid, "🆔 ابعت الايدي بتاعك", reply_markup=m2)
         data[uid]["step"] = "id"
         return
     if d == "pay_binance":
@@ -142,7 +146,10 @@ def all_cb(c):
         bot.send_message(cid, "🟡 باينانس 🟡\n🎮 30UC = 0.70 USDT\n🎮 60UC = 1 USDT\n🔥 325UC = 5 USDT\n💎 660UC = 10.1 USDT\n👑 1800UC = 25.3 USDT\n")
         m2 = types.InlineKeyboardMarkup()
         m2.add(btn("🏠 الرجوع للقائمة الرئيسية", "main"))
-        bot.send_message(cid, "🆔 ابعت الايدي بتاعك", reply_markup=m2)
+        try:
+            bot.send_photo(cid, ID_PHOTO_URL, caption="🆔 ابعت الايدي بتاعك\n👆 الايدي هو اللي متعلم عليه في الصورة", reply_markup=m2)
+        except:
+            bot.send_message(cid, "🆔 ابعت الايدي بتاعك", reply_markup=m2)
         data[uid]["step"] = "id"
         return
     if d.startswith("confirm_"):
@@ -209,7 +216,6 @@ def txt_h(m):
     if m.text.startswith("/"): return
     st = data[uid].get("step")
     if st == "closed":
-        # بعد رد الدعم: شلت الرجوع للقائمة الرئيسية
         m2 = types.InlineKeyboardMarkup()
         m2.add(btn("🛟 لمزيد من الشكاوي", "more_support"))
         m2.add(btn("🔄 معاملة اخري", "again"))
