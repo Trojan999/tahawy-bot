@@ -1,4 +1,3 @@
-
 import telebot
 from telebot import types
 import time
@@ -9,6 +8,7 @@ import json
 import urllib.request
 from datetime import datetime, timedelta, date
 import zoneinfo
+import shutil
 
 TOKEN = "9184499113:AAEotwZv4ztXRvHemotB_nKvT54YTLl7bRo"
 ADMIN = 5350498285
@@ -26,6 +26,11 @@ app = Flask(__name__)
 @app.route('/')
 def home():
     return "Bot is running!"
+
+@app.route('/disk')
+def disk():
+    total, used, free = shutil.disk_usage("/")
+    return f"Total: {total//1024//1024} MB<br>Used: {used//1024//1024} MB<br>Free: {free//1024//1024} MB"
 
 CASH = {}
 CASH["30UC"] = 40
@@ -217,6 +222,13 @@ def admin_cmd(m):
     if m.from_user.id != ADMIN:
         return
     send_admin_panel("لوحة تحكم البوت")
+
+@bot.message_handler(commands=['disk'])
+def disk_cmd(m):
+    if m.from_user.id != ADMIN:
+        return
+    total, used, free = shutil.disk_usage("/")
+    bot.send_message(ADMIN, f"💾 المساحة في Render:\n\nالكلي: {total//1024//1024} MB\nالمستخدم: {used//1024//1024} MB\nالباقي: {free//1024//1024} MB")
 
 @bot.message_handler(commands=['reply'])
 def do_reply(m):
@@ -519,7 +531,6 @@ def ph_h(m):
         if d["method"] == "binance":
             send_admin(uid)
             return
-        # المحفظة بس: لو بعت الرقم مع الاسكرين
         cap = (m.caption or "").strip()
         if cap:
             d["sender"] = cap
@@ -529,7 +540,6 @@ def ph_h(m):
             m2.add(btn("✅ تم", "done_number"))
             bot.send_message(m.chat.id, f"📱 الرقم اللي كتبته: {cap}\nلو صح دوس تم، لو غلط دوس تعديل 👇", reply_markup=m2)
             return
-        # لو بعت الاسكرين بس من غير رقم
         d["step"] = "sender"
         bot.send_message(m.chat.id, "انت نسيت تكتب الرقم اكتب الرقم هنا 📱")
         return
