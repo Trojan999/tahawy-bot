@@ -11,6 +11,7 @@ BINANCE = "570980785"
 MYNUM = "01210111960"
 PHOTO_URL = "https://i.postimg.cc/fbJj2Vvd/IMG-20261213-102758-019.jpg"
 ID_PHOTO_URL = "https://i.postimg.cc/3N1T4nNn/Screenshot-2026-12-13-21-08-32-596-com-google-android-googlequicksearchbox.jpg"
+BINANCE_PHOTO_URL = "https://i.postimg.cc/1XV5xdQ4/1797250061570.jpg"
 
 bot = telebot.TeleBot(TOKEN)
 data = {}
@@ -143,13 +144,17 @@ def all_cb(c):
         return
     if d == "pay_binance":
         data[uid]["method"] = "binance"
-        bot.send_message(cid, "🟡 باينانس 🟡\n🎮 30UC = 0.70 USDT\n🎮 60UC = 1 USDT\n🔥 325UC = 5 USDT\n💎 660UC = 10.1 USDT\n👑 1800UC = 25.3 USDT\n")
+        t = "🟡 باينانس 🟡\n🎮 30UC = 0.70 USDT\n🎮 60UC = 1 USDT\n🔥 325UC = 5 USDT\n💎 660UC = 10.1 USDT\n👑 1800UC = 25.3 USDT\n\nامشي على الخطوات في الصورة دي 👇\n1- دوس Pay\n2- دوس إرسال\n3- اختار إرسال إلى مستخدم Binance\n4- اكتب الـ ID ده: 570980785\nمتحولش على عنوان ولا شبكة، بالـ ID بس"
         m2 = types.InlineKeyboardMarkup()
         m2.add(btn("🏠 الرجوع للقائمة الرئيسية", "main"))
         try:
-            bot.send_photo(cid, ID_PHOTO_URL, caption="🆔 ابعت الايدي بتاعك\n👆 الايدي هو اللي متعلم عليه في الصورة", reply_markup=m2)
+            bot.send_photo(cid, BINANCE_PHOTO_URL, caption=t, reply_markup=m2)
         except:
-            bot.send_message(cid, "🆔 ابعت الايدي بتاعك", reply_markup=m2)
+            bot.send_message(cid, t, reply_markup=m2)
+        try:
+            bot.send_photo(cid, ID_PHOTO_URL, caption="🆔 ابعت الايدي بتاعك\n👆 الايدي هو اللي متعلم عليه في الصورة")
+        except:
+            bot.send_message(cid, "🆔 ابعت الايدي بتاعك")
         data[uid]["step"] = "id"
         return
     if d.startswith("confirm_"):
