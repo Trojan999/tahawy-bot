@@ -1,3 +1,4 @@
+
 import telebot
 from telebot import types
 import time
@@ -163,7 +164,6 @@ def admin_panel_markup():
     if closed and reason == "prayer":
         m.add(types.InlineKeyboardButton("🔓 تخطي التوقف للصلاة", callback_data="adm_skip_prayer"))
     m.add(types.InlineKeyboardButton("🟡 20 دقيقة صيانة", callback_data="adm_maintenance_20"))
-    # زرار ابيض للوقت المتبقي - بيظهر في الصيانة بس
     if state["maintenance_until"] and now_cairo() < state["maintenance_until"]:
         left2 = int((state["maintenance_until"] - now_cairo()).total_seconds())
         m.add(types.InlineKeyboardButton(f"⚪ الوقت المتبقي للصيانة: {fmt_left(left2)}", callback_data="adm_maintenance_left"))
@@ -519,8 +519,19 @@ def ph_h(m):
         if d["method"] == "binance":
             send_admin(uid)
             return
+        # المحفظة بس: لو بعت الرقم مع الاسكرين
+        cap = (m.caption or "").strip()
+        if cap:
+            d["sender"] = cap
+            d["step"] = "confirm_number"
+            m2 = types.InlineKeyboardMarkup()
+            m2.add(btn("✏️ تعديل الرقم", "edit_number"))
+            m2.add(btn("✅ تم", "done_number"))
+            bot.send_message(m.chat.id, f"📱 الرقم اللي كتبته: {cap}\nلو صح دوس تم، لو غلط دوس تعديل 👇", reply_markup=m2)
+            return
+        # لو بعت الاسكرين بس من غير رقم
         d["step"] = "sender"
-        bot.send_message(m.chat.id, "📱 دلوقتي اكتب الرقم اللي حولت منو:")
+        bot.send_message(m.chat.id, "انت نسيت تكتب الرقم اكتب الرقم هنا 📱")
         return
 
 def send_admin(uid):
