@@ -40,26 +40,22 @@ USDT["325UC"] = "5"
 USDT["660UC"] = "10.1"
 USDT["1800UC"] = "25.3"
 
-# ============ نظام المواعيد - العلمين ============
 CAIRO_TZ = zoneinfo.ZoneInfo("Africa/Cairo")
-# إحداثيات مدينة العلمين
 EL_ALAMEIN_LAT = 30.83
 EL_ALAMEIN_LNG = 28.95
 
-# حالة البوت
 state = {
-    "auto_mode": True,      # الوضع التلقائي
-    "bot_enabled": True,     # تشغيل / إيقاف البوت
-    "maintenance_until": None, # نهاية الصيانة
-    "skipped": set(),        # الصلوات المتخطاة اليوم: مثل "2026-12-14_Dhuhr"
+    "auto_mode": True,
+    "bot_enabled": True,
+    "maintenance_until": None,
+    "skipped": set(),
     "prayer_cache_date": None,
-    "prayer_times": {},      # {"Dhuhr": datetime, "Asr": ..., "Maghrib": ..., "Isha": ...}
+    "prayer_times": {},
 }
 
 PRAYER_NAMES_AR = {"Dhuhr": "الظهر", "Asr": "العصر", "Maghrib": "المغرب", "Isha": "العشاء"}
 
 def fetch_prayer_times():
-    """جلب مواعيد صلاة العلمين لليوم - أوتوماتيك صيفي وشتوي"""
     today = date.today()
     if state["prayer_cache_date"] == today and state["prayer_times"]:
         return state["prayer_times"]
@@ -72,17 +68,14 @@ def fetch_prayer_times():
         res = {}
         for k in ["Dhuhr", "Asr", "Maghrib", "Isha"]:
             hh, mm = timings[k].split(":")[:2]
-            # timings بتكون بتوقيت القاهرة، نثبتها على نفس التوقيت
             dt = datetime(today.year, today.month, today.day, int(hh), int(mm), tzinfo=CAIRO_TZ)
             res[k] = dt
         state["prayer_times"] = res
         state["prayer_cache_date"] = today
-        # تصفير التخطي مع يوم جديد
         state["skipped"] = {s for s in state["skipped"] if s.startswith(str(today))}
         return res
     except Exception as e:
         print("prayer fetch error", e)
-        # بديل تقريبي لو النت فصل - العلمين تقريبي
         res = {}
         fallback = {"Dhuhr": (12, 45), "Asr": (15, 55), "Maghrib": (18, 15), "Isha": (19, 40)}
         for k, (h, m) in fallback.items():
@@ -95,29 +88,19 @@ def now_cairo():
     return datetime.now(CAIRO_TZ)
 
 def get_closure_status():
-    """
-    ترجع (مغلق؟, السبب, المتبقي بالثواني, اسم الصلاة)
-    سبب: None / "night" / "prayer" / "maintenance" / "manual"
-    """
     now = now_cairo()
-    # 1 - البوت موقوف يدوي
     if not state["bot_enabled"]:
         return True, "manual", None, None
-    # 2 - الوضع اليدوي (إيقاف التلقائي) = مفتوح دائما
     if not state["auto_mode"]:
-        # الصيانة فقط هي اللي تقفله في الوضع اليدوي
         if state["maintenance_until"] and now < state["maintenance_until"]:
             left = int((state["maintenance_until"] - now).total_seconds())
             return True, "maintenance", left, None
         return False, None, None, None
-    # 3 - الصيانة اليدوية 20 دقيقة
     if state["maintenance_until"] and now < state["maintenance_until"]:
         left = int((state["maintenance_until"] - now).total_seconds())
         return True, "maintenance", left, None
-    # 4 - مواعيد العمل 9 ص - 11 م
     if now.hour < 9 or now.hour >= 23:
         return True, "night", None, None
-    # 5 - الصلوات 20 دقيقة
     prayers = fetch_prayer_times()
     for k, pt in prayers.items():
         end = pt + timedelta(minutes=20)
@@ -175,15 +158,11 @@ def admin_status_line():
     return "🟢 حالة البوت: يعمل - الوضع التلقائي"
 
 def admin_panel_markup():
-    """ترتيب ثابت: تخطي (وقت الصلاة فقط) ثم صيانة ثم 4 أزرار ثابتة"""
     m = types.InlineKeyboardMarkup()
     closed, reason, left, prayer = get_closure_status()
-    # 1 - تخطي يظهر في الصلاة فقط - أول خيار
     if closed and reason == "prayer":
         m.add(types.InlineKeyboardButton("🔓 تخطي التوقف للصلاة", callback_data="adm_skip_prayer"))
-    # 2 - صيانة 20 دقيقة - ثابت
     m.add(types.InlineKeyboardButton("🛠️ 20 دقيقة صيانة", callback_data="adm_maintenance_20"))
-    # 3-6 - 4 أزرار ثابتة بنفس الترتيب دائما
     m.add(types.InlineKeyboardButton("✅ تفعيل الوضع التلقائي", callback_data="adm_auto_on"))
     m.add(types.InlineKeyboardButton("❌ إيقاف الوضع التلقائي", callback_data="adm_auto_off"))
     m.add(types.InlineKeyboardButton("▶️ تشغيل البوت", callback_data="adm_bot_on"))
@@ -202,7 +181,6 @@ def btn(txt, cb):
     return b
 
 def show_pkgs(cid):
-    # لو الزبون والبوت مغلق - ابعت رسالة الإغلاق فقط
     m = types.InlineKeyboardMarkup()
     m.row_width = 2
     b1 = btn("🎮 30UC - 40ج", "pkg_30UC")
@@ -260,7 +238,6 @@ def all_cb(c):
     cid = c.message.chat.id
     bot.answer_callback_query(c.id)
 
-    # ===== أزرار الأدمن =====
     if d.startswith("adm_"):
         if uid != ADMIN:
             return
@@ -280,17 +257,20 @@ def all_cb(c):
             return
         if d == "adm_auto_on":
             state["auto_mode"] = True
-            bot.send_message(ADMIN, "تم تفعيل الوضع التلقائي ✅")
+            state["maintenance_until"] = None
+            bot.send_message(ADMIN, "تم تفعيل الوضع التلقائي ✅ - تم إلغاء الصيانة")
             send_admin_panel("تم التحديث")
             return
         if d == "adm_auto_off":
             state["auto_mode"] = False
-            bot.send_message(ADMIN, "تم إيقاف الوضع التلقائي - البوت الآن مفتوح دائمًا 🔵")
+            state["maintenance_until"] = None
+            bot.send_message(ADMIN, "تم إيقاف الوضع التلقائي - البوت الآن مفتوح دائمًا 🔵 - تم إلغاء الصيانة")
             send_admin_panel("تم التحديث")
             return
         if d == "adm_bot_on":
             state["bot_enabled"] = True
-            bot.send_message(ADMIN, "تم تشغيل البوت ▶️")
+            state["maintenance_until"] = None
+            bot.send_message(ADMIN, "تم تشغيل البوت ▶️ - تم إلغاء الصيانة")
             send_admin_panel("تم التحديث")
             return
         if d == "adm_bot_off":
@@ -299,9 +279,7 @@ def all_cb(c):
             send_admin_panel("تم التحديث")
             return
 
-    # ===== حظر الزبون لو مغلق =====
     if uid != ADMIN and is_customer_blocked(uid):
-        # زر المحاولة مرة أخرى يسمح بإعادة فحص الحالة
         if d == "main":
             send_closed_to_customer(cid)
             return
@@ -382,7 +360,6 @@ def all_cb(c):
         bot.send_message(u, "🎉🎊 مبروووك تم الشحن 🎉🎊\n🥳🥳🥳🥳🥳🥳\n🎮🎈🎆✨🔥💎👑\nشكرا لانتظارك 🙏❤️\nنتمنا تزورنا تاني 🥰\nلمتابعة الخصومات والعروض 🎁🎁", reply_markup=m2)
         bot.send_message(cid, "تم التأكيد ✅")
         if u in data: del data[u]
-        # بعد كل معاملة - لوحة الأدمن
         send_admin_panel("✅ تم إتمام المعاملة بنجاح")
         return
     if d.startswith("reject_"):
@@ -437,13 +414,11 @@ def txt_h(m):
                     return
                 except: pass
         return
-    # حظر الزبون لو مغلق - لكن نسمح للطلب اللي شغال يكمل لو بدأ قبل الإغلاق
     if uid not in data:
         if is_customer_blocked(uid):
             send_closed_to_customer(m.chat.id)
             return
         return
-    # لو الزبون في نص طلب (عنده step) نسيبه يكمل - القفل للطلبات الجديدة فقط
     if data[uid].get("step") in ["id", "profile", "transfer", "sender", "confirm_number", "wait"]:
         pass
     elif is_customer_blocked(uid):
