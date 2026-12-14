@@ -145,7 +145,6 @@ def is_customer_blocked(uid):
 
 def admin_status_line():
     closed, reason, left, prayer = get_closure_status()
-    # 5 حالات
     if not state["bot_enabled"]:
         return "⚫ حالة البوت: متوقف نهائي"
     if state["maintenance_until"] and now_cairo() < state["maintenance_until"]:
@@ -164,6 +163,10 @@ def admin_panel_markup():
     if closed and reason == "prayer":
         m.add(types.InlineKeyboardButton("🔓 تخطي التوقف للصلاة", callback_data="adm_skip_prayer"))
     m.add(types.InlineKeyboardButton("🟡 20 دقيقة صيانة", callback_data="adm_maintenance_20"))
+    # زرار ابيض للوقت المتبقي - بيظهر في الصيانة بس
+    if state["maintenance_until"] and now_cairo() < state["maintenance_until"]:
+        left2 = int((state["maintenance_until"] - now_cairo()).total_seconds())
+        m.add(types.InlineKeyboardButton(f"⚪ الوقت المتبقي للصيانة: {fmt_left(left2)}", callback_data="adm_maintenance_left"))
     m.add(types.InlineKeyboardButton("🟢 تفعيل الوضع التلقائي", callback_data="adm_auto_on"))
     m.add(types.InlineKeyboardButton("🔴 إيقاف الوضع التلقائي", callback_data="adm_auto_off"))
     m.add(types.InlineKeyboardButton("🔵 تشغيل البوت يدوي", callback_data="adm_bot_on"))
@@ -252,9 +255,21 @@ def all_cb(c):
             send_admin_panel("تم التحديث")
             return
         if d == "adm_maintenance_20":
+            state["bot_enabled"] = True
             state["maintenance_until"] = now_cairo() + timedelta(minutes=20)
             bot.send_message(ADMIN, "تم تفعيل الصيانة لمدة 20 دقيقة.")
             send_admin_panel("تم تفعيل الصيانة")
+            return
+        if d == "adm_maintenance_left":
+            if state["maintenance_until"]:
+                left = int((state["maintenance_until"] - now_cairo()).total_seconds())
+                if left > 0:
+                    bot.send_message(ADMIN, f"⚪ الوقت المتبقي للصيانة: {fmt_left(left)} دقيقة")
+                else:
+                    bot.send_message(ADMIN, "⚪ الصيانة خلصت، البوت شغال دلوقتي")
+            else:
+                bot.send_message(ADMIN, "لا توجد صيانة حاليًا")
+            send_admin_panel("تم التحديث")
             return
         if d == "adm_auto_on":
             state["auto_mode"] = True
@@ -341,9 +356,9 @@ def all_cb(c):
         m2 = types.InlineKeyboardMarkup()
         m2.add(btn("🏠 الرجوع للقائمة الرئيسية", "main"))
         try:
-            bot.send_photo(cid, ID_PHOTO_URL, caption="🆔 ابعت الايدي بتاعك\n👆 الايدي هو اللي متعلم عليه في الصورة", reply_markup=m2)
+            bot.send_photo(cid, ID_PHOTO_URL, caption="ابعت ID الخاص بيك", reply_markup=m2)
         except:
-            bot.send_message(cid, "🆔 ابعت الايدي بتاعك", reply_markup=m2)
+            bot.send_message(cid, "ابعت ID الخاص بيك", reply_markup=m2)
         data[uid]["step"] = "id"
         return
     if d == "pay_binance":
@@ -352,9 +367,9 @@ def all_cb(c):
         m2 = types.InlineKeyboardMarkup()
         m2.add(btn("🏠 الرجوع للقائمة الرئيسية", "main"))
         try:
-            bot.send_photo(cid, ID_PHOTO_URL, caption="🆔 ابعت الايدي بتاعك\n👆 الايدي هو اللي متعلم عليه في الصورة", reply_markup=m2)
+            bot.send_photo(cid, ID_PHOTO_URL, caption="ابعت ID الخاص بيك", reply_markup=m2)
         except:
-            bot.send_message(cid, "🆔 ابعت الايدي بتاعك", reply_markup=m2)
+            bot.send_message(cid, "ابعت ID الخاص بيك", reply_markup=m2)
         data[uid]["step"] = "id"
         return
     if d.startswith("confirm_"):
