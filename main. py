@@ -44,22 +44,47 @@ CAIRO_TZ = zoneinfo.ZoneInfo("Africa/Cairo")
 EL_ALAMEIN_LAT = 30.83
 EL_ALAMEIN_LNG = 28.95
 
-def load_panel_id():
-    try:
-        with open("panel_id.txt", "r") as f:
-            return int(f.read().strip())
-    except:
-        return None
+state = {"auto_mode": True, "bot_enabled": True, "maintenance_until": None, "skipped": set(), "prayer_cache_date": None, "prayer_times": {}, "panel_msg_id": None, "admin_order_ids": []}
+PRAYER_NAMES_AR = {"Dhuhr": "الظهر", "Asr": "العصر", "Maghrib": "المغرب", "Isha": "العشاء"}
 
-def save_panel_id(mid):
+def get_pinned_panel_id():
     try:
-        with open("panel_id.txt", "w") as f:
-            f.write(str(mid))
+        chat = bot.get_chat(ADMIN)
+        if chat.pinned_message:
+            return chat.pinned_message.message_id
+    except:
+        pass
+    return state.get("panel_msg_id")
+
+def save_order_ids():
+    try:
+        with open("order_ids.json", "w") as f:
+            json.dump(state["admin_order_ids"], f)
     except:
         pass
 
-state = {"auto_mode": True, "bot_enabled": True, "maintenance_until": None, "skipped": set(), "prayer_cache_date": None, "prayer_times": {}, "panel_msg_id": load_panel_id()}
-PRAYER_NAMES_AR = {"Dhuhr": "الظهر", "Asr": "العصر", "Maghrib": "المغرب", "Isha": "العشاء"}
+def load_order_ids():
+    try:
+        with open("order_ids.json", "r") as f:
+            state["admin_order_ids"] = json.load(f)
+    except:
+        state["admin_order_ids"] = []
+
+load_order_ids()
+
+def cleanup_old_orders():
+    # كل 100 طلب، امسح أول 50 وسيب آخر 50
+    if len(state["admin_order_ids"]) >= 100:
+        to_delete = state["admin_order_ids"][:50]
+        state["admin_order_ids"] = state["admin_order_ids"][50:]
+        save_order_ids()
+        for mid in to_delete:
+            try:
+                bot.delete_message(ADMIN, mid)
+                time.sleep(0.1)
+            except:
+                pass
+        print(f"تم مسح أول 50 طلب، فاضل {len(state['admin_order_ids'])}")
 
 def fetch_prayer_times():
     today = date.today()
@@ -167,7 +192,7 @@ def is_customer_blocked(uid):
 def admin_status_line():
     closed, reason, left, prayer = get_closure_status()
     if not state["bot_enabled"]:
-        return "⚫ حالة البوت: متوقف نهائي"
+        return "🔴 حالة البوت: متوقف نهائي"
     if state["maintenance_until"] and now_cairo() < state["maintenance_until"]:
         return f"🟡 حالة البوت: صيانة\n⏳ المتبقي: {fmt_left(left)}"
     if closed and reason in ["prayer", "night"]:
@@ -175,7 +200,7 @@ def admin_status_line():
             return f"🔴 حالة البوت: متوقف مؤقتًا\n⏳ المتبقي: {fmt_left(left)}"
         return f"🔴 حالة البوت: متوقف مؤقتًا - خارج مواعيد العمل\n⏳ باقي على الفتح: {fmt_left(left)}"
     if not state["auto_mode"]:
-        return "🔵 حالة البوت: يدوي - يعمل 24 ساعة"
+        return "🟣 حالة البوت: يدوي - يعمل 24 ساعة"
     return "🟢 حالة البوت: يعمل تلقائي"
 
 def admin_panel_markup():
@@ -183,68 +208,40 @@ def admin_panel_markup():
     closed, reason, left, prayer = get_closure_status()
     if closed and reason == "prayer":
         m.add(types.InlineKeyboardButton("🔓 تخطي التوقف للصلاة", callback_data="adm_skip_prayer"))
+    m.add(types.InlineKeyboardButton("🟢 تفعيل الوضع الاوتوماتيكي", callback_data="adm_auto_on"))
+    m.add(types.InlineKeyboardButton("🟣 إيقاف الوضع الاوتوماتيكي", callback_data="adm_auto_off"))
     m.add(types.InlineKeyboardButton("🟡 20 دقيقة صيانة", callback_data="adm_maintenance_20"))
     if state["maintenance_until"] and now_cairo() < state["maintenance_until"]:
         left2 = int((state["maintenance_until"] - now_cairo()).total_seconds())
-        white_text = f"⚪ الوقت المتبقي للصيانة: {fmt_left(left2)}"
+        white_text = f"⚪ الحالة والوقت المتبقي للصيانة: {fmt_left(left2)}"
     elif closed and reason == "prayer":
         white_text = f"⚪ باقي من توقف الصلاة: {fmt_left(left)}"
     elif closed and reason == "night":
         white_text = f"⚪ باقي على فتح المتجر: {fmt_left(left)}"
     elif not state["bot_enabled"]:
-        white_text = "⚪ حالة البوت: متوقف نهائي - دوس لمعرفة الوضع"
+        white_text = "⚪ حالة البوت: متوقف نهائي"
     elif not state["auto_mode"]:
         white_text = "⚪ حالة البوت: يدوي - شغال 24 ساعة"
     else:
-        white_text = "⚪ حالة البوت: شغال تلقائي - دوس لمعرفة الوضع"
+        white_text = "⚪ حالة البوت: شغال تلقائي"
     m.add(types.InlineKeyboardButton(white_text, callback_data="adm_maintenance_left"))
-    m.add(types.InlineKeyboardButton("🟢 تفعيل الوضع التلقائي", callback_data="adm_auto_on"))
-    m.add(types.InlineKeyboardButton("🔴 إيقاف الوضع التلقائي - تشغيل 24 ساعة", callback_data="adm_auto_off"))
-    m.add(types.InlineKeyboardButton("⚫ إيقاف البوت", callback_data="adm_bot_off"))
+    m.add(types.InlineKeyboardButton("🔴 إيقاف البوت نهائي", callback_data="adm_bot_off"))
     return m
-
-def cleanup_old_panels():
-    # بيمسح اللوحات والرسايل القديمة اللي قبل آخر Deploy لوحده
-    try:
-        bot.unpin_all_chat_messages(ADMIN)
-    except:
-        pass
-    try:
-        tmp = bot.send_message(ADMIN, "🧹 جاري تنظيف الرسايل القديمة...")
-        last_id = tmp.message_id
-        # امسح آخر 40 رسالة قبل دي
-        for mid in range(last_id - 1, max(0, last_id - 40), -1):
-            if mid == state.get("panel_msg_id"):
-                continue
-            try:
-                bot.delete_message(ADMIN, mid)
-            except:
-                pass
-        # امسح رسالة التنظيف نفسها
-        try:
-            bot.delete_message(ADMIN, last_id)
-        except:
-            pass
-    except Exception as e:
-        print("cleanup error", e)
 
 def send_admin_panel(text_prefix="لوحة تحكم البوت"):
     t = f"{text_prefix}\n\n{admin_status_line()}\n📍 التوقيت: مدينة العلمين\n"
-    if state.get("panel_msg_id"):
+    pid = get_pinned_panel_id()
+    if pid:
         try:
-            bot.edit_message_text(t, ADMIN, state["panel_msg_id"], reply_markup=admin_panel_markup())
+            bot.edit_message_text(t, ADMIN, pid, reply_markup=admin_panel_markup())
+            state["panel_msg_id"] = pid
             return
         except Exception as e:
-            print("edit panel failed", e)
+            print("edit pinned failed", e)
             pass
     try:
-        try:
-            bot.unpin_all_chat_messages(ADMIN)
-        except:
-            pass
         msg = bot.send_message(ADMIN, t, reply_markup=admin_panel_markup())
         state["panel_msg_id"] = msg.message_id
-        save_panel_id(msg.message_id)
         try:
             bot.pin_chat_message(ADMIN, msg.message_id, disable_notification=True)
         except:
@@ -287,13 +284,6 @@ def admin_cmd(m):
         return
     send_admin_panel("لوحة تحكم البوت")
 
-@bot.message_handler(commands=['clean'])
-def clean_cmd(m):
-    if m.from_user.id != ADMIN:
-        return
-    cleanup_old_panels()
-    send_admin_panel("تم تنظيف الرسايل القديمة 🧹")
-
 @bot.message_handler(commands=['disk'])
 def disk_cmd(m):
     if m.from_user.id != ADMIN:
@@ -301,7 +291,7 @@ def disk_cmd(m):
     size = get_my_size()
     kb = size / 1024
     mb = kb / 1024
-    bot.send_message(ADMIN, f"💾 مساحتك انت:\n\nحجم ملفات البوت بتاعك: {kb:.1f} KB\nيعني حوالي {mb:.2f} MB\n\nملفاتك صغيرة جدًا ومش واخدة مساحة خالص ✅")
+    bot.send_message(ADMIN, f"💾 مساحتك انت:\n\nحجم ملفات البوت بتاعك: {kb:.1f} KB\nيعني حوالي {mb:.2f} MB\n\nملفاتك صغيرة جدًا ومش واخدة مساحة خالص ✅\n\n📦 عدد الطلبات المتسجلة دلوقتي: {len(state['admin_order_ids'])} / 100")
     send_admin_panel("لوحة تحكم البوت")
 
 @bot.message_handler(commands=['reply'])
@@ -353,9 +343,9 @@ def all_cb(c):
             elif closed and reason == "night":
                 send_admin_panel(f"🔴 الوضع الحالي: متوقف مؤقتًا - خارج مواعيد العمل\n⏳ باقي على فتح المتجر: {fmt_left(left)}")
             elif not state["bot_enabled"]:
-                send_admin_panel("⚫ الوضع الحالي: البوت متوقف نهائي")
+                send_admin_panel("🔴 الوضع الحالي: البوت متوقف نهائي")
             elif not state["auto_mode"]:
-                send_admin_panel("🔵 الوضع الحالي: يدوي - البوت شغال 24 ساعة ومفيش أي عطل")
+                send_admin_panel("🟣 الوضع الحالي: يدوي - البوت شغال 24 ساعة ومفيش أي عطل")
             else:
                 send_admin_panel("🟢 الوضع الحالي: تلقائي - البوت شغال ومفيش أي عطل ✅")
             return
@@ -363,24 +353,24 @@ def all_cb(c):
             state["auto_mode"] = True
             state["bot_enabled"] = True
             state["maintenance_until"] = None
-            send_admin_panel("تم تفعيل الوضع التلقائي 🟢")
+            send_admin_panel("تم تفعيل الوضع الاوتوماتيكي 🟢")
             return
         if d == "adm_auto_off":
             state["auto_mode"] = False
             state["bot_enabled"] = True
             state["maintenance_until"] = None
-            send_admin_panel("تم إيقاف الوضع التلقائي 🔵 - يعمل 24 ساعة")
+            send_admin_panel("تم إيقاف الوضع الاوتوماتيكي 🟣 - يعمل 24 ساعة")
             return
         if d == "adm_bot_on":
             state["bot_enabled"] = True
             state["auto_mode"] = False
             state["maintenance_until"] = None
-            send_admin_panel("تم تشغيل البوت يدوي 🔵 - يعمل 24 ساعة")
+            send_admin_panel("تم تشغيل البوت يدوي 🟣 - يعمل 24 ساعة")
             return
         if d == "adm_bot_off":
             state["bot_enabled"] = False
             state["maintenance_until"] = None
-            send_admin_panel("تم إيقاف البوت ⚫")
+            send_admin_panel("تم إيقاف البوت نهائي 🔴")
             return
     if uid != ADMIN and is_customer_blocked(uid):
         if d == "main":
@@ -628,12 +618,20 @@ def send_admin(uid):
     m.add(btn("✅ نعم تم الشحن", "confirm_" + str(uid)))
     m.add(btn("❌ رفض", "reject_" + str(uid)))
     try:
-        bot.send_photo(ADMIN, d["prof"], caption="📸 بروفايل")
+        msg1 = bot.send_photo(ADMIN, d["prof"], caption="📸 بروفايل")
+        state["admin_order_ids"].append(msg1.message_id)
     except: pass
     try:
-        bot.send_photo(ADMIN, d["trans"], caption=cap, reply_markup=m)
+        msg2 = bot.send_photo(ADMIN, d["trans"], caption=cap, reply_markup=m)
+        state["admin_order_ids"].append(msg2.message_id)
     except:
-        bot.send_message(ADMIN, cap, reply_markup=m)
+        try:
+            msg2 = bot.send_message(ADMIN, cap, reply_markup=m)
+            state["admin_order_ids"].append(msg2.message_id)
+        except: pass
+    save_order_ids()
+    # هنا المسح التلقائي: كل 100 رسالة طلب، امسح أول 50 وسيب آخر 50
+    cleanup_old_orders()
     m2 = types.InlineKeyboardMarkup()
     m2.add(btn("🔄 معاملة اخري", "again"))
     m2.add(btn("🛟 للشكوى والدعم", "support"))
@@ -649,14 +647,7 @@ def run_bot():
             print("retry", e)
             time.sleep(5)
 
-# أول ما البوت يشتغل، نظف القديم لوحده وبعدين ابعت اللوحة
-def on_startup():
-    time.sleep(2)
-    cleanup_old_panels()
-    send_admin_panel("لوحة تحكم البوت")
-
 threading.Thread(target=run_bot, daemon=True).start()
-threading.Thread(target=on_startup, daemon=True).start()
 
 if __name__ == "__main__":
     port = int(os.environ.get("PORT", 10000))
