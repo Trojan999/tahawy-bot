@@ -47,15 +47,6 @@ EL_ALAMEIN_LNG = 28.95
 state = {"auto_mode": True, "bot_enabled": True, "maintenance_until": None, "skipped": set(), "prayer_cache_date": None, "prayer_times": {}, "panel_msg_id": None, "admin_order_ids": []}
 PRAYER_NAMES_AR = {"Dhuhr": "الظهر", "Asr": "العصر", "Maghrib": "المغرب", "Isha": "العشاء"}
 
-def get_pinned_panel_id():
-    try:
-        chat = bot.get_chat(ADMIN)
-        if chat.pinned_message:
-            return chat.pinned_message.message_id
-    except:
-        pass
-    return state.get("panel_msg_id")
-
 def save_order_ids():
     try:
         with open("order_ids.json", "w") as f:
@@ -228,14 +219,19 @@ def admin_panel_markup():
 
 def send_admin_panel(text_prefix="لوحة تحكم البوت"):
     t = f"{text_prefix}\n\n{admin_status_line()}\n📍 التوقيت: مدينة العلمين\n"
-    pid = get_pinned_panel_id()
-    if pid:
+    ids_to_delete = set()
+    if state.get("panel_msg_id"):
+        ids_to_delete.add(state["panel_msg_id"])
+    try:
+        chat = bot.get_chat(ADMIN)
+        if chat.pinned_message:
+            ids_to_delete.add(chat.pinned_message.message_id)
+    except:
+        pass
+    for mid in ids_to_delete:
         try:
-            bot.edit_message_text(t, ADMIN, pid, reply_markup=admin_panel_markup())
-            state["panel_msg_id"] = pid
-            return True
-        except Exception as e:
-            print("edit pinned failed", e)
+            bot.delete_message(ADMIN, mid)
+        except:
             pass
     try:
         msg = bot.send_message(ADMIN, t, reply_markup=admin_panel_markup())
@@ -269,7 +265,7 @@ def show_payment_instructions(uid):
     pkg = d["pkg"]
     if d["method"] == "cash":
         amt = str(CASH[pkg])
-        t = f"💸 حول {amt} جنيه\n💳 محفظة: {WALLET}\n\n📸 ابعت اسكرين التحويل\n📱 ولو بعت الاسكرين اكتب الرقم اللي حولت منو في نفس الرسالة، أو ابعته بعدها عادي\n\nابعت السكرين هنا 👇"
+        t = f"💸 حول {amt} جنيه\n💳 محفظة: {WALLET}\n\nابعت اسكرين التحويل والرقم اللي حولت منه 👇"
         m2 = types.InlineKeyboardMarkup()
         m2.add(btn("🏠 الرجوع للقائمة الرئيسية", "main"))
         bot.send_message(uid, t, reply_markup=m2)
@@ -410,14 +406,12 @@ def all_cb(c):
         m2.add(btn("🛟 للشكوى والدعم", "support"))
         bot.send_message(u, "تم حل مشكلتك ✅ شكرا ليك 🙏", reply_markup=m2)
         send_admin_panel("تم ارسال تم حل المشكلة للزبون ✅")
-        bot.send_message(ADMIN, "✅ تم حل المشكلة - اللوحة فوق متحدثة 👆")
         return
     if d.startswith("admin_end_"):
         if uid != ADMIN: return
         u = int(d[10:])
         if u in data: data[u]["step"] = "closed"
         send_admin_panel("تم انهاء المحادثة بصمت 🔒")
-        bot.send_message(ADMIN, "🔒 تم انهاء المحادثة - اللوحة فوق 👆")
         return
     if d.startswith("admin_reply_"):
         if uid != ADMIN: return
@@ -474,7 +468,6 @@ def all_cb(c):
         bot.send_message(u, "🎉🎊 مبروووك تم الشحن 🎉🎊\n🥳🥳🥳🥳🥳🥳\n🎮🎈🎆✨🔥💎👑\nشكرا لانتظارك 🙏❤️\nنتمنا تزورنا تاني 🥰\nلمتابعة الخصومات والعروض 🎁🎁", reply_markup=m2)
         if u in data: del data[u]
         send_admin_panel("✅ تم إتمام المعاملة بنجاح")
-        bot.send_message(ADMIN, "✅ تم الشحن - اللوحة فوق متحدثة 👆")
         return
     if d.startswith("reject_"):
         u = int(d[7:])
@@ -484,7 +477,6 @@ def all_cb(c):
         bot.send_message(u, "❌ تم الرفض 😔 تواصل مع الدعم 🛟", reply_markup=m2)
         if u in data: del data[u]
         send_admin_panel("تم رفض المعاملة")
-        bot.send_message(ADMIN, "❌ تم رفض المعاملة - اللوحة فوق 👆")
         return
     if d == "again":
         show_pkgs(cid)
@@ -516,7 +508,6 @@ def txt_h(m):
             bot.send_message(u2, "💬 رد الدعم: " + m.text)
             data[uid] = {}
             send_admin_panel("تم الرد ✅")
-            bot.send_message(ADMIN, "✅ تم الرد - اللوحة فوق 👆")
             return
         if m.reply_to_message:
             orig = m.reply_to_message.text or ""
@@ -576,16 +567,14 @@ def txt_h(m):
         m2.add(btn("✅ تم حل المشكلة", "admin_solved_" + str(uid)))
         m2.add(btn("🔒 انهاء المحادثة", "admin_end_" + str(uid)))
         bot.send_message(ADMIN, t, reply_markup=m2)
-        bot.send_message(ADMIN, "/reply " + str(uid) + " _")
-        data[ADMIN] = {}
-        data[ADMIN]["step"] = "admin_reply"
-        data[ADMIN]["reply_to"] = uid
-        bot.send_message(ADMIN, "✍️ اكتب ردك للزبون ✍️")
+        # مفيش رسالة /reply ولا اكتب ردك هنا - اللوحة هي اخر رسالة
         m3 = types.InlineKeyboardMarkup()
         m3.add(btn("🛟 لمزيد من الشكاوي", "more_support"))
         m3.add(btn("🔄 معاملة اخري", "again"))
         bot.send_message(m.chat.id, "✅ تم الاستلام ✅\nاختر من القائمة 👇👇", reply_markup=m3)
         data[uid]["step"] = "closed"
+        # اللوحة اخر رسالة عند الادمن بعد الشكوى
+        send_admin_panel("لوحة تحكم البوت")
         return
 
 @bot.message_handler(content_types=['photo'])
