@@ -38,19 +38,8 @@ def get_my_size():
                 pass
     return total
 
-CASH = {}
-CASH["30UC"] = 40
-CASH["60UC"] = 55
-CASH["325UC"] = 280
-CASH["660UC"] = 570
-CASH["1800UC"] = 1425
-
-USDT = {}
-USDT["30UC"] = "0.70"
-USDT["60UC"] = "1"
-USDT["325UC"] = "5"
-USDT["660UC"] = "10.1"
-USDT["1800UC"] = "25.3"
+CASH = {"30UC": 40, "60UC": 55, "325UC": 280, "660UC": 570, "1800UC": 1425}
+USDT = {"30UC": "0.70", "60UC": "1", "325UC": "5", "660UC": "10.1", "1800UC": "25.3"}
 
 CAIRO_TZ = zoneinfo.ZoneInfo("Africa/Cairo")
 EL_ALAMEIN_LAT = 30.83
@@ -227,13 +216,11 @@ def admin_panel_markup():
 
 def send_admin_panel(text_prefix="لوحة تحكم البوت"):
     t = f"{text_prefix}\n\n{admin_status_line()}\n📍 التوقيت: مدينة العلمين\n"
-    # حاول تعدل نفس الرسالة القديمة بدل ما تبعت واحدة جديدة
     if state.get("panel_msg_id"):
         try:
             bot.edit_message_text(t, ADMIN, state["panel_msg_id"], reply_markup=admin_panel_markup())
             return
         except Exception as e:
-            # لو الرسالة اتمسحت يدوي، ابعت واحدة جديدة
             print("edit panel failed", e)
             pass
     try:
@@ -248,20 +235,14 @@ def send_admin_panel(text_prefix="لوحة تحكم البوت"):
         print(e)
 
 def btn(txt, cb):
-    b = types.InlineKeyboardButton(txt, callback_data=cb)
-    return b
+    return types.InlineKeyboardButton(txt, callback_data=cb)
 
 def show_pkgs(cid):
     m = types.InlineKeyboardMarkup()
     m.row_width = 2
-    b1 = btn("🎮 30UC - 40ج", "pkg_30UC")
-    b2 = btn("🎮 60UC - 55ج", "pkg_60UC")
-    b3 = btn("🔥 325UC - 280ج", "pkg_325UC")
-    b4 = btn("💎 660UC - 570ج", "pkg_660UC")
-    b5 = btn("👑 1800UC - 1425ج", "pkg_1800UC")
-    m.add(b1, b2)
-    m.add(b3, b4)
-    m.add(b5)
+    m.add(btn("🎮 30UC - 40ج", "pkg_30UC"), btn("🎮 60UC - 55ج", "pkg_60UC"))
+    m.add(btn("🔥 325UC - 280ج", "pkg_325UC"), btn("💎 660UC - 570ج", "pkg_660UC"))
+    m.add(btn("👑 1800UC - 1425ج", "pkg_1800UC"))
     t = "مرحبًا بك في TAHAWY STORE\n\nهام: علمًا أن مواعيد العمل الرسمية من الساعة 9 صباحًا حتى الساعة 11 مساءً\n\nشحن سريع وآمن وبسعر مناسب لك\n\nاختر الباقة:"
     try:
         bot.send_photo(cid, PHOTO_URL, caption=t, reply_markup=m)
@@ -311,10 +292,9 @@ def do_reply(m):
         if msg.startswith("_"): msg = msg[1:]
         if msg.startswith(" "): msg = msg[1:]
         bot.send_message(u, msg)
-        bot.send_message(ADMIN, "تم الرد ✅")
-        send_admin_panel("لوحة تحكم البوت")
+        send_admin_panel("تم الرد ✅")
     except:
-        bot.send_message(ADMIN, "الايدي غلط ❌")
+        send_admin_panel("الايدي غلط ❌")
 
 @bot.callback_query_handler(func=lambda c: True)
 def all_cb(c):
@@ -330,60 +310,55 @@ def all_cb(c):
             closed, reason, left, prayer = get_closure_status()
             if closed and reason == "prayer" and prayer:
                 state["skipped"].add(f"{now_cairo().date()}_{prayer}")
-                bot.send_message(ADMIN, f"تم تخطي التوقف للصلاة ({PRAYER_NAMES_AR.get(prayer, prayer)}) - سيتم الإغلاق في الصلاة التالية في موعدها.")
+                send_admin_panel(f"تم تخطي التوقف للصلاة ({PRAYER_NAMES_AR.get(prayer, prayer)})")
             else:
-                bot.send_message(ADMIN, "لا يوجد توقف صلاة حاليًا.")
-            send_admin_panel("تم التحديث")
+                send_admin_panel("لا يوجد توقف صلاة حاليًا.")
             return
         if d == "adm_maintenance_20":
             state["bot_enabled"] = True
             state["maintenance_until"] = now_cairo() + timedelta(minutes=20)
-            bot.send_message(ADMIN, "تم تفعيل الصيانة لمدة 20 دقيقة.")
-            send_admin_panel("تم تفعيل الصيانة")
+            send_admin_panel("تم تفعيل الصيانة لمدة 20 دقيقة.")
             return
         if d == "adm_maintenance_left":
             closed, reason, left, prayer = get_closure_status()
             if state["maintenance_until"] and now_cairo() < state["maintenance_until"]:
                 left2 = int((state["maintenance_until"] - now_cairo()).total_seconds())
+                # دي رسالة تفصيلية واحدة بس، مش هتتكرر لأن اللي بعدها هيعدل اللوحة
                 bot.send_message(ADMIN, f"🟡 الوضع الحالي: صيانة\n⏳ الوقت المتبقي للصيانة: {fmt_left(left2)}")
             elif closed and reason == "prayer":
                 bot.send_message(ADMIN, f"🔴 الوضع الحالي: متوقف مؤقتًا - توقف صلاة {PRAYER_NAMES_AR.get(prayer, '')}\n⏳ باقي من وقت التوقف: {fmt_left(left)}")
             elif closed and reason == "night":
-                bot.send_message(ADMIN, f"🔴 الوضع الحالي: متوقف مؤقتًا - خارج مواعيد العمل\n⏳ باقي على فتح المتجر: {fmt_left(left)}\nمواعيد العمل من 9 صباحًا لـ 11 مساءً")
+                bot.send_message(ADMIN, f"🔴 الوضع الحالي: متوقف مؤقتًا - خارج مواعيد العمل\n⏳ باقي على فتح المتجر: {fmt_left(left)}")
             elif not state["bot_enabled"]:
-                bot.send_message(ADMIN, "⚫ الوضع الحالي: البوت متوقف نهائي\nدوس على تشغيل البوت يدوي أو تفعيل الوضع التلقائي عشان يشتغل")
+                bot.send_message(ADMIN, "⚫ الوضع الحالي: البوت متوقف نهائي")
             elif not state["auto_mode"]:
                 bot.send_message(ADMIN, "🔵 الوضع الحالي: يدوي - البوت شغال 24 ساعة ومفيش أي عطل")
             else:
-                bot.send_message(ADMIN, "🟢 الوضع الحالي: تلقائي - البوت شغال ومفيش أي عطل\nالزباين تقدر تطلب عادي دلوقتي ✅")
+                bot.send_message(ADMIN, "🟢 الوضع الحالي: تلقائي - البوت شغال ومفيش أي عطل ✅")
             send_admin_panel("لوحة تحكم البوت")
             return
         if d == "adm_auto_on":
             state["auto_mode"] = True
             state["bot_enabled"] = True
             state["maintenance_until"] = None
-            bot.send_message(ADMIN, "تم تفعيل الوضع التلقائي 🟢 - تم إلغاء الصيانة وتشغيل البوت")
-            send_admin_panel("تم التحديث")
+            send_admin_panel("تم تفعيل الوضع التلقائي 🟢")
             return
         if d == "adm_auto_off":
             state["auto_mode"] = False
             state["bot_enabled"] = True
             state["maintenance_until"] = None
-            bot.send_message(ADMIN, "تم إيقاف الوضع التلقائي 🔵 - البوت الآن يعمل 24 ساعة - تم إلغاء الصيانة")
-            send_admin_panel("تم التحديث")
+            send_admin_panel("تم إيقاف الوضع التلقائي 🔵 - يعمل 24 ساعة")
             return
         if d == "adm_bot_on":
             state["bot_enabled"] = True
             state["auto_mode"] = False
             state["maintenance_until"] = None
-            bot.send_message(ADMIN, "تم تشغيل البوت يدوي 🔵 - يعمل الآن 24 ساعة - تم إلغاء أي إيقاف مؤقت")
-            send_admin_panel("تم التحديث")
+            send_admin_panel("تم تشغيل البوت يدوي 🔵 - يعمل 24 ساعة")
             return
         if d == "adm_bot_off":
             state["bot_enabled"] = False
             state["maintenance_until"] = None
-            bot.send_message(ADMIN, "تم إيقاف البوت ⚫")
-            send_admin_panel("تم التحديث")
+            send_admin_panel("تم إيقاف البوت ⚫")
             return
 
     if uid != ADMIN and is_customer_blocked(uid):
@@ -404,15 +379,13 @@ def all_cb(c):
         m2.add(btn("🔄 معاملة اخري", "again"))
         m2.add(btn("🛟 للشكوى والدعم", "support"))
         bot.send_message(u, "تم حل مشكلتك ✅ شكرا ليك 🙏", reply_markup=m2)
-        bot.send_message(ADMIN, "تم ارسال تم حل المشكلة للزبون ✅")
-        send_admin_panel("لوحة تحكم البوت")
+        send_admin_panel("تم ارسال تم حل المشكلة للزبون ✅")
         return
     if d.startswith("admin_end_"):
         if uid != ADMIN: return
         u = int(d[10:])
         if u in data: data[u]["step"] = "closed"
-        bot.send_message(ADMIN, "تم انهاء المحادثة بصمت 🔒")
-        send_admin_panel("لوحة تحكم البوت")
+        send_admin_panel("تم انهاء المحادثة بصمت 🔒")
         return
     if d.startswith("admin_reply_"):
         if uid != ADMIN: return
@@ -467,7 +440,6 @@ def all_cb(c):
         m2.add(btn("🔄 معاملة اخري", "again"))
         m2.add(btn("🛟 للشكوى والدعم", "support"))
         bot.send_message(u, "🎉🎊 مبروووك تم الشحن 🎉🎊\n🥳🥳🥳🥳🥳🥳\n🎮🎈🎆✨🔥💎👑\nشكرا لانتظارك 🙏❤️\nنتمنا تزورنا تاني 🥰\nلمتابعة الخصومات والعروض 🎁🎁", reply_markup=m2)
-        bot.send_message(cid, "تم التأكيد ✅")
         if u in data: del data[u]
         send_admin_panel("✅ تم إتمام المعاملة بنجاح")
         return
@@ -477,7 +449,6 @@ def all_cb(c):
         m2.add(btn("🔄 معاملة اخري", "again"))
         m2.add(btn("🛟 للشكوى والدعم", "support"))
         bot.send_message(u, "❌ تم الرفض 😔 تواصل مع الدعم 🛟", reply_markup=m2)
-        bot.send_message(cid, "تم الرفض ❌")
         if u in data: del data[u]
         send_admin_panel("تم رفض المعاملة")
         return
@@ -509,9 +480,8 @@ def txt_h(m):
         if uid in data and data[uid].get("step") == "admin_reply":
             u2 = data[uid].get("reply_to")
             bot.send_message(u2, "💬 رد الدعم: " + m.text)
-            bot.send_message(ADMIN, "تم الرد ✅")
             data[uid] = {}
-            send_admin_panel("لوحة تحكم البوت")
+            send_admin_panel("تم الرد ✅")
             return
         if m.reply_to_message:
             orig = m.reply_to_message.text or ""
@@ -520,8 +490,7 @@ def txt_h(m):
                     part = orig.split("الايدي:")[1]
                     u2 = int(part.split("\n")[0].strip())
                     bot.send_message(u2, "💬 رد الدعم: " + m.text)
-                    bot.send_message(ADMIN, "تم الرد ✅")
-                    send_admin_panel("لوحة تحكم البوت")
+                    send_admin_panel("تم الرد ✅")
                     return
                 except: pass
         return
@@ -626,18 +595,15 @@ def ph_h(m):
 def send_admin(uid):
     d = data[uid]
     un = d.get("user")
-    if un is None or str(un) == "None":
-        un_txt = "مفيش يوزر"
-    else:
-        un_txt = "@" + str(un)
+    un_txt = "مفيش يوزر" if un is None or str(un) == "None" else "@" + str(un)
     cap = "🆕 طلب جديد 🆕\n"
-    cap = cap + "🎮 الباقة: " + d["pkg"] + "\n"
-    cap = cap + "👤 الاسم: " + str(d.get("name", "-")) + "\n"
-    cap = cap + "🆔 اليوزر: " + un_txt + "\n"
-    cap = cap + "🔢 ID: " + str(d.get("pubg", "-")) + "\n"
-    cap = cap + "💳 الدفع: " + d["method"] + "\n"
+    cap += "🎮 الباقة: " + d["pkg"] + "\n"
+    cap += "👤 الاسم: " + str(d.get("name", "-")) + "\n"
+    cap += "🆔 اليوزر: " + un_txt + "\n"
+    cap += "🔢 ID: " + str(d.get("pubg", "-")) + "\n"
+    cap += "💳 الدفع: " + d["method"] + "\n"
     if d["method"] == "cash":
-        cap = cap + "📱 الرقم اللي حول منو: " + str(d.get("sender", "-")) + "\n"
+        cap += "📱 الرقم اللي حول منو: " + str(d.get("sender", "-")) + "\n"
     m = types.InlineKeyboardMarkup()
     m.add(btn("✅ نعم تم الشحن", "confirm_" + str(uid)))
     m.add(btn("❌ رفض", "reject_" + str(uid)))
