@@ -40,7 +40,6 @@ def get_my_size():
 
 CASH = {"30UC": 40, "60UC": 55, "325UC": 280, "660UC": 570, "1800UC": 1425}
 USDT = {"30UC": "0.70", "60UC": "1", "325UC": "5", "660UC": "10.1", "1800UC": "25.3"}
-
 CAIRO_TZ = zoneinfo.ZoneInfo("Africa/Cairo")
 EL_ALAMEIN_LAT = 30.83
 EL_ALAMEIN_LNG = 28.95
@@ -59,16 +58,7 @@ def save_panel_id(mid):
     except:
         pass
 
-state = {
-    "auto_mode": True,
-    "bot_enabled": True,
-    "maintenance_until": None,
-    "skipped": set(),
-    "prayer_cache_date": None,
-    "prayer_times": {},
-    "panel_msg_id": load_panel_id(),
-}
-
+state = {"auto_mode": True, "bot_enabled": True, "maintenance_until": None, "skipped": set(), "prayer_cache_date": None, "prayer_times": {}, "panel_msg_id": load_panel_id()}
 PRAYER_NAMES_AR = {"Dhuhr": "الظهر", "Asr": "العصر", "Maghrib": "المغرب", "Isha": "العشاء"}
 
 def fetch_prayer_times():
@@ -209,10 +199,34 @@ def admin_panel_markup():
         white_text = "⚪ حالة البوت: شغال تلقائي - دوس لمعرفة الوضع"
     m.add(types.InlineKeyboardButton(white_text, callback_data="adm_maintenance_left"))
     m.add(types.InlineKeyboardButton("🟢 تفعيل الوضع التلقائي", callback_data="adm_auto_on"))
-    m.add(types.InlineKeyboardButton("🔴 إيقاف الوضع التلقائي", callback_data="adm_auto_off"))
-    m.add(types.InlineKeyboardButton("🔵 تشغيل البوت يدوي", callback_data="adm_bot_on"))
+    m.add(types.InlineKeyboardButton("🔴 إيقاف الوضع التلقائي - تشغيل 24 ساعة", callback_data="adm_auto_off"))
     m.add(types.InlineKeyboardButton("⚫ إيقاف البوت", callback_data="adm_bot_off"))
     return m
+
+def cleanup_old_panels():
+    # بيمسح اللوحات والرسايل القديمة اللي قبل آخر Deploy لوحده
+    try:
+        bot.unpin_all_chat_messages(ADMIN)
+    except:
+        pass
+    try:
+        tmp = bot.send_message(ADMIN, "🧹 جاري تنظيف الرسايل القديمة...")
+        last_id = tmp.message_id
+        # امسح آخر 40 رسالة قبل دي
+        for mid in range(last_id - 1, max(0, last_id - 40), -1):
+            if mid == state.get("panel_msg_id"):
+                continue
+            try:
+                bot.delete_message(ADMIN, mid)
+            except:
+                pass
+        # امسح رسالة التنظيف نفسها
+        try:
+            bot.delete_message(ADMIN, last_id)
+        except:
+            pass
+    except Exception as e:
+        print("cleanup error", e)
 
 def send_admin_panel(text_prefix="لوحة تحكم البوت"):
     t = f"{text_prefix}\n\n{admin_status_line()}\n📍 التوقيت: مدينة العلمين\n"
@@ -224,6 +238,10 @@ def send_admin_panel(text_prefix="لوحة تحكم البوت"):
             print("edit panel failed", e)
             pass
     try:
+        try:
+            bot.unpin_all_chat_messages(ADMIN)
+        except:
+            pass
         msg = bot.send_message(ADMIN, t, reply_markup=admin_panel_markup())
         state["panel_msg_id"] = msg.message_id
         save_panel_id(msg.message_id)
@@ -269,6 +287,13 @@ def admin_cmd(m):
         return
     send_admin_panel("لوحة تحكم البوت")
 
+@bot.message_handler(commands=['clean'])
+def clean_cmd(m):
+    if m.from_user.id != ADMIN:
+        return
+    cleanup_old_panels()
+    send_admin_panel("تم تنظيف الرسايل القديمة 🧹")
+
 @bot.message_handler(commands=['disk'])
 def disk_cmd(m):
     if m.from_user.id != ADMIN:
@@ -302,7 +327,6 @@ def all_cb(c):
     d = c.data
     cid = c.message.chat.id
     bot.answer_callback_query(c.id)
-
     if d.startswith("adm_"):
         if uid != ADMIN:
             return
@@ -323,19 +347,17 @@ def all_cb(c):
             closed, reason, left, prayer = get_closure_status()
             if state["maintenance_until"] and now_cairo() < state["maintenance_until"]:
                 left2 = int((state["maintenance_until"] - now_cairo()).total_seconds())
-                # دي رسالة تفصيلية واحدة بس، مش هتتكرر لأن اللي بعدها هيعدل اللوحة
-                bot.send_message(ADMIN, f"🟡 الوضع الحالي: صيانة\n⏳ الوقت المتبقي للصيانة: {fmt_left(left2)}")
+                send_admin_panel(f"🟡 الوضع الحالي: صيانة\n⏳ الوقت المتبقي للصيانة: {fmt_left(left2)}")
             elif closed and reason == "prayer":
-                bot.send_message(ADMIN, f"🔴 الوضع الحالي: متوقف مؤقتًا - توقف صلاة {PRAYER_NAMES_AR.get(prayer, '')}\n⏳ باقي من وقت التوقف: {fmt_left(left)}")
+                send_admin_panel(f"🔴 الوضع الحالي: متوقف مؤقتًا - توقف صلاة {PRAYER_NAMES_AR.get(prayer, '')}\n⏳ باقي من وقت التوقف: {fmt_left(left)}")
             elif closed and reason == "night":
-                bot.send_message(ADMIN, f"🔴 الوضع الحالي: متوقف مؤقتًا - خارج مواعيد العمل\n⏳ باقي على فتح المتجر: {fmt_left(left)}")
+                send_admin_panel(f"🔴 الوضع الحالي: متوقف مؤقتًا - خارج مواعيد العمل\n⏳ باقي على فتح المتجر: {fmt_left(left)}")
             elif not state["bot_enabled"]:
-                bot.send_message(ADMIN, "⚫ الوضع الحالي: البوت متوقف نهائي")
+                send_admin_panel("⚫ الوضع الحالي: البوت متوقف نهائي")
             elif not state["auto_mode"]:
-                bot.send_message(ADMIN, "🔵 الوضع الحالي: يدوي - البوت شغال 24 ساعة ومفيش أي عطل")
+                send_admin_panel("🔵 الوضع الحالي: يدوي - البوت شغال 24 ساعة ومفيش أي عطل")
             else:
-                bot.send_message(ADMIN, "🟢 الوضع الحالي: تلقائي - البوت شغال ومفيش أي عطل ✅")
-            send_admin_panel("لوحة تحكم البوت")
+                send_admin_panel("🟢 الوضع الحالي: تلقائي - البوت شغال ومفيش أي عطل ✅")
             return
         if d == "adm_auto_on":
             state["auto_mode"] = True
@@ -360,14 +382,12 @@ def all_cb(c):
             state["maintenance_until"] = None
             send_admin_panel("تم إيقاف البوت ⚫")
             return
-
     if uid != ADMIN and is_customer_blocked(uid):
         if d == "main":
             send_closed_to_customer(cid)
             return
         send_closed_to_customer(cid)
         return
-
     if d == "main":
         show_pkgs(cid)
         return
@@ -629,7 +649,14 @@ def run_bot():
             print("retry", e)
             time.sleep(5)
 
+# أول ما البوت يشتغل، نظف القديم لوحده وبعدين ابعت اللوحة
+def on_startup():
+    time.sleep(2)
+    cleanup_old_panels()
+    send_admin_panel("لوحة تحكم البوت")
+
 threading.Thread(target=run_bot, daemon=True).start()
+threading.Thread(target=on_startup, daemon=True).start()
 
 if __name__ == "__main__":
     port = int(os.environ.get("PORT", 10000))
