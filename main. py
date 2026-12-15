@@ -63,6 +63,7 @@ state = {
     "skipped": set(),
     "prayer_cache_date": None,
     "prayer_times": {},
+    "panel_msg_id": None,
 }
 
 PRAYER_NAMES_AR = {"Dhuhr": "الظهر", "Asr": "العصر", "Maghrib": "المغرب", "Isha": "العشاء"}
@@ -111,8 +112,14 @@ def get_closure_status():
     if state["maintenance_until"] and now < state["maintenance_until"]:
         left = int((state["maintenance_until"] - now).total_seconds())
         return True, "maintenance", left, None
-    if now.hour < 9 or now.hour >= 23:
-        return True, "night", None, None
+    if now.hour < 9:
+        open_time = now.replace(hour=9, minute=0, second=0, microsecond=0)
+        left = int((open_time - now).total_seconds())
+        return True, "night", left, None
+    if now.hour >= 23:
+        open_time = (now + timedelta(days=1)).replace(hour=9, minute=0, second=0, microsecond=0)
+        left = int((open_time - now).total_seconds())
+        return True, "night", left, None
     prayers = fetch_prayer_times()
     for k, pt in prayers.items():
         end = pt + timedelta(minutes=20)
@@ -127,16 +134,25 @@ def get_closure_status():
 def fmt_left(sec):
     if sec is None:
         return ""
-    m, s = divmod(max(0, sec), 60)
-    return f"{m:02d}:{s:02d}"
+    sec = max(0, int(sec))
+    h, rem = divmod(sec, 3600)
+    m, s = divmod(rem, 60)
+    if h > 0:
+        return f"{h} ساعة و {m:02d} دقيقة"
+    return f"{m:02d}:{s:02d} دقيقة"
 
 def customer_closed_text():
-    closed, reason, left, _ = get_closure_status()
+    closed, reason, left, prayer = get_closure_status()
     t = "مرحبًا بك في TAHAWY STORE\n\n"
     t += "هام: علمًا أن مواعيد العمل الرسمية من الساعة 9 صباحًا حتى الساعة 11 مساءً\n\n"
     t += "نعتذر، جارٍ العمل على التطوير لتقديم خدمة أفضل لك\n"
     if left is not None:
-        t += f"\nالمتبقي من وقت التوقف: {fmt_left(left)} دقيقة\n"
+        if reason == "night":
+            t += f"\n⏳ باقي على فتح المتجر: {fmt_left(left)}\n"
+        elif reason == "prayer":
+            t += f"\n⏳ باقي من وقت التوقف: {fmt_left(left)}\n"
+        else:
+            t += f"\n⏳ المتبقي من وقت التوقف: {fmt_left(left)}\n"
     t += "\nيرجى المحاولة مرة أخرى بعد قليل."
     return t
 
@@ -160,11 +176,11 @@ def admin_status_line():
     if not state["bot_enabled"]:
         return "⚫ حالة البوت: متوقف نهائي"
     if state["maintenance_until"] and now_cairo() < state["maintenance_until"]:
-        return f"🟡 حالة البوت: صيانة\n⏳ المتبقي: {fmt_left(left)} دقيقة"
+        return f"🟡 حالة البوت: صيانة\n⏳ المتبقي: {fmt_left(left)}"
     if closed and reason in ["prayer", "night"]:
         if reason == "prayer":
-            return f"🔴 حالة البوت: متوقف مؤقتًا\n⏳ المتبقي: {fmt_left(left)} دقيقة"
-        return "🔴 حالة البوت: متوقف مؤقتًا - خارج مواعيد العمل"
+            return f"🔴 حالة البوت: متوقف مؤقتًا\n⏳ المتبقي: {fmt_left(left)}"
+        return f"🔴 حالة البوت: متوقف مؤقتًا - خارج مواعيد العمل\n⏳ باقي على الفتح: {fmt_left(left)}"
     if not state["auto_mode"]:
         return "🔵 حالة البوت: يدوي - يعمل 24 ساعة"
     return "🟢 حالة البوت: يعمل تلقائي"
@@ -185,9 +201,20 @@ def admin_panel_markup():
     return m
 
 def send_admin_panel(text_prefix="لوحة تحكم البوت"):
+    # امسح اللوحة القديمة عشان الجديدة تفضل آخر رسالة تحت
+    if state.get("panel_msg_id"):
+        try:
+            bot.delete_message(ADMIN, state["panel_msg_id"])
+        except:
+            pass
     t = f"{text_prefix}\n\n{admin_status_line()}\n📍 التوقيت: مدينة العلمين\n"
     try:
-        bot.send_message(ADMIN, t, reply_markup=admin_panel_markup())
+        msg = bot.send_message(ADMIN, t, reply_markup=admin_panel_markup())
+        state["panel_msg_id"] = msg.message_id
+        try:
+            bot.pin_chat_message(ADMIN, msg.message_id, disable_notification=True)
+        except:
+            pass
     except Exception as e:
         print(e)
 
@@ -215,6 +242,9 @@ def show_pkgs(cid):
 @bot.message_handler(commands=['start'])
 def start(m):
     uid = m.from_user.id
+    if uid == ADMIN:
+        send_admin_panel("لوحة تحكم البوت")
+        return
     if is_customer_blocked(uid):
         send_closed_to_customer(m.chat.id)
         return
@@ -237,6 +267,7 @@ def disk_cmd(m):
     kb = size / 1024
     mb = kb / 1024
     bot.send_message(ADMIN, f"💾 مساحتك انت:\n\nحجم ملفات البوت بتاعك: {kb:.1f} KB\nيعني حوالي {mb:.2f} MB\n\nملفاتك صغيرة جدًا ومش واخدة مساحة خالص ✅")
+    send_admin_panel("لوحة تحكم البوت")
 
 @bot.message_handler(commands=['reply'])
 def do_reply(m):
@@ -252,6 +283,7 @@ def do_reply(m):
         if msg.startswith(" "): msg = msg[1:]
         bot.send_message(u, msg)
         bot.send_message(ADMIN, "تم الرد ✅")
+        send_admin_panel("لوحة تحكم البوت")
     except:
         bot.send_message(ADMIN, "الايدي غلط ❌")
 
@@ -284,7 +316,7 @@ def all_cb(c):
             if state["maintenance_until"]:
                 left = int((state["maintenance_until"] - now_cairo()).total_seconds())
                 if left > 0:
-                    bot.send_message(ADMIN, f"⚪ الوقت المتبقي للصيانة: {fmt_left(left)} دقيقة")
+                    bot.send_message(ADMIN, f"⚪ الوقت المتبقي للصيانة: {fmt_left(left)}")
                 else:
                     bot.send_message(ADMIN, "⚪ الصيانة خلصت، البوت شغال دلوقتي")
             else:
@@ -338,12 +370,14 @@ def all_cb(c):
         m2.add(btn("🛟 للشكوى والدعم", "support"))
         bot.send_message(u, "تم حل مشكلتك ✅ شكرا ليك 🙏", reply_markup=m2)
         bot.send_message(ADMIN, "تم ارسال تم حل المشكلة للزبون ✅")
+        send_admin_panel("لوحة تحكم البوت")
         return
     if d.startswith("admin_end_"):
         if uid != ADMIN: return
         u = int(d[10:])
         if u in data: data[u]["step"] = "closed"
         bot.send_message(ADMIN, "تم انهاء المحادثة بصمت 🔒")
+        send_admin_panel("لوحة تحكم البوت")
         return
     if d.startswith("admin_reply_"):
         if uid != ADMIN: return
@@ -442,6 +476,7 @@ def txt_h(m):
             bot.send_message(u2, "💬 رد الدعم: " + m.text)
             bot.send_message(ADMIN, "تم الرد ✅")
             data[uid] = {}
+            send_admin_panel("لوحة تحكم البوت")
             return
         if m.reply_to_message:
             orig = m.reply_to_message.text or ""
@@ -451,6 +486,7 @@ def txt_h(m):
                     u2 = int(part.split("\n")[0].strip())
                     bot.send_message(u2, "💬 رد الدعم: " + m.text)
                     bot.send_message(ADMIN, "تم الرد ✅")
+                    send_admin_panel("لوحة تحكم البوت")
                     return
                 except: pass
         return
@@ -583,6 +619,7 @@ def send_admin(uid):
     bot.send_message(uid, "⏳ تم استلام طلبك وجاري مراجعة البيانات 🔍", reply_markup=m2)
     bot.send_message(uid, "⏱️ الوقت المقدر من 1 الي 10 دقائق كحد اقصي ⏰")
     d["step"] = "wait"
+    send_admin_panel("لوحة تحكم البوت")
 
 def run_bot():
     while True:
