@@ -265,7 +265,6 @@ def show_pkgs(cid):
         bot.send_message(cid, t, reply_markup=m)
 
 def show_payment_instructions(uid):
-    # بعد الـ ID - على طول للدفع، من غير سكرين بروفايل
     d = data[uid]
     pkg = d["pkg"]
     if d["method"] == "cash":
@@ -451,9 +450,9 @@ def all_cb(c):
         m2 = types.InlineKeyboardMarkup()
         m2.add(btn("🏠 الرجوع للقائمة الرئيسية", "main"))
         try:
-            bot.send_photo(cid, ID_PHOTO_URL, caption="ابعت ID الخاص بيك - اكتب الرقم أو ابعت سكرين، الاتنين ينفعوا 👇", reply_markup=m2)
+            bot.send_photo(cid, ID_PHOTO_URL, caption="اكتب ID الخاص بيك", reply_markup=m2)
         except:
-            bot.send_message(cid, "ابعت ID الخاص بيك - اكتب الرقم أو ابعت سكرين، الاتنين ينفعوا 👇", reply_markup=m2)
+            bot.send_message(cid, "اكتب ID الخاص بيك", reply_markup=m2)
         data[uid]["step"] = "id"
         return
     if d == "pay_binance":
@@ -462,9 +461,9 @@ def all_cb(c):
         m2 = types.InlineKeyboardMarkup()
         m2.add(btn("🏠 الرجوع للقائمة الرئيسية", "main"))
         try:
-            bot.send_photo(cid, ID_PHOTO_URL, caption="ابعت ID الخاص بيك - اكتب الرقم أو ابعت سكرين، الاتنين ينفعوا 👇", reply_markup=m2)
+            bot.send_photo(cid, ID_PHOTO_URL, caption="اكتب ID الخاص بيك", reply_markup=m2)
         except:
-            bot.send_message(cid, "ابعت ID الخاص بيك - اكتب الرقم أو ابعت سكرين، الاتنين ينفعوا 👇", reply_markup=m2)
+            bot.send_message(cid, "اكتب ID الخاص بيك", reply_markup=m2)
         data[uid]["step"] = "id"
         return
     if d.startswith("confirm_"):
@@ -549,7 +548,6 @@ def txt_h(m):
         bot.send_message(m.chat.id, "اختر من القائمة 👇👇", reply_markup=m2)
         return
     if st == "id":
-        # الزبون كتب الرقم - يتقبل على طول، من غير سكرين بروفايل
         data[uid]["pubg"] = m.text
         show_payment_instructions(uid)
         return
@@ -562,12 +560,10 @@ def txt_h(m):
         bot.send_message(m.chat.id, f"📱 الرقم اللي كتبته: {m.text}\nلو صح دوس تم، لو غلط دوس تعديل 👇", reply_markup=m2)
         return
     if st == "transfer":
-        # لو بعت الرقم بعد الاسكرين من غير ما يبعت سكرين تاني
         if data[uid].get("trans"):
             data[uid]["sender"] = m.text
             send_admin(uid)
             return
-        # لو لسه مبعتش اسكرين التحويل وكتب رقم بس، اعتبره رقم التحويل واطلب الاسكرين
         data[uid]["sender"] = m.text
         bot.send_message(m.chat.id, "تمام ✅\nدلوقتي ابعت اسكرين التحويل 👇")
         return
@@ -599,7 +595,6 @@ def ph_h(m):
     st = data[uid].get("step")
     d = data[uid]
     if st == "id":
-        # الزبون بعت سكرين بدل ما يكتب الرقم - يتقبل برضو، من غير سكرين بروفايل تاني
         d["prof"] = m.photo[-1].file_id
         d["pubg"] = (m.caption or "").strip() or "سكرين - شوف الصورة"
         show_payment_instructions(uid)
@@ -614,7 +609,6 @@ def ph_h(m):
             d["sender"] = cap
             send_admin(uid)
             return
-        # لو بعت الاسكرين من غير رقم، اطلب الرقم
         if d.get("sender"):
             send_admin(uid)
             return
@@ -637,7 +631,6 @@ def send_admin(uid):
     m = types.InlineKeyboardMarkup()
     m.add(btn("✅ نعم تم الشحن", "confirm_" + str(uid)))
     m.add(btn("❌ رفض", "reject_" + str(uid)))
-    # لو فيه سكرين بروفايل ابعته، لو مفيش متبعتش، مش إجباري
     if d.get("prof"):
         try:
             msg1 = bot.send_photo(ADMIN, d["prof"], caption="📸 بروفايل / ID")
