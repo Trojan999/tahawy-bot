@@ -655,11 +655,18 @@ def send_admin(uid):
     send_admin_panel("لوحة تحكم البوت")
 
 def run_bot():
+    # حل مشكلة 409: امسح أي polling قديم قبل ما تبدأ، واستنى لو حصل تعارض
+    try:
+        bot.remove_webhook(drop_pending_updates=True)
+    except:
+        pass
+    time.sleep(3)
     while True:
-        try: bot.infinity_polling()
+        try:
+            bot.infinity_polling(timeout=60, long_polling_timeout=60, drop_pending_updates=False)
         except Exception as e:
-            print("retry", e)
-            time.sleep(5)
+            print("polling error, retry after 15s:", e)
+            time.sleep(15)
 
 threading.Thread(target=run_bot, daemon=True).start()
 
