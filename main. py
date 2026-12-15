@@ -73,7 +73,6 @@ def load_order_ids():
 load_order_ids()
 
 def cleanup_old_orders():
-    # كل 100 طلب، امسح أول 50 وسيب آخر 50
     if len(state["admin_order_ids"]) >= 100:
         to_delete = state["admin_order_ids"][:50]
         state["admin_order_ids"] = state["admin_order_ids"][50:]
@@ -84,7 +83,6 @@ def cleanup_old_orders():
                 time.sleep(0.1)
             except:
                 pass
-        print(f"تم مسح أول 50 طلب، فاضل {len(state['admin_order_ids'])}")
 
 def fetch_prayer_times():
     today = date.today()
@@ -235,7 +233,7 @@ def send_admin_panel(text_prefix="لوحة تحكم البوت"):
         try:
             bot.edit_message_text(t, ADMIN, pid, reply_markup=admin_panel_markup())
             state["panel_msg_id"] = pid
-            return
+            return True
         except Exception as e:
             print("edit pinned failed", e)
             pass
@@ -246,8 +244,10 @@ def send_admin_panel(text_prefix="لوحة تحكم البوت"):
             bot.pin_chat_message(ADMIN, msg.message_id, disable_notification=True)
         except:
             pass
+        return True
     except Exception as e:
         print(e)
+        return False
 
 def btn(txt, cb):
     return types.InlineKeyboardButton(txt, callback_data=cb)
@@ -263,6 +263,27 @@ def show_pkgs(cid):
         bot.send_photo(cid, PHOTO_URL, caption=t, reply_markup=m)
     except:
         bot.send_message(cid, t, reply_markup=m)
+
+def show_payment_instructions(uid):
+    # بعد الـ ID - على طول للدفع، من غير سكرين بروفايل
+    d = data[uid]
+    pkg = d["pkg"]
+    if d["method"] == "cash":
+        amt = str(CASH[pkg])
+        t = f"💸 حول {amt} جنيه\n💳 محفظة: {WALLET}\n\n📸 ابعت اسكرين التحويل\n📱 ولو بعت الاسكرين اكتب الرقم اللي حولت منو في نفس الرسالة، أو ابعته بعدها عادي\n\nابعت السكرين هنا 👇"
+        m2 = types.InlineKeyboardMarkup()
+        m2.add(btn("🏠 الرجوع للقائمة الرئيسية", "main"))
+        bot.send_message(uid, t, reply_markup=m2)
+    else:
+        amt = USDT[pkg]
+        t1 = f"💸 حول {amt} USDT\n🟡 Binance: {BINANCE}"
+        bot.send_message(uid, t1)
+        t2 = "امشي على الخطوات في الصورة دي 👇\n1- دوس Pay\n2- دوس إرسال\n3- اختار إرسال إلى مستخدم Binance\n4- اكتب الـ ID ده: 570980785\nمتحولش على عنوان ولا شبكة، بالـ ID بس\n\n📸 ابعت اسكرين التحويل 👇"
+        try:
+            bot.send_photo(uid, BINANCE_PHOTO_URL, caption=t2)
+        except:
+            bot.send_message(uid, t2)
+    d["step"] = "transfer"
 
 @bot.message_handler(commands=['start'])
 def start(m):
@@ -291,7 +312,7 @@ def disk_cmd(m):
     size = get_my_size()
     kb = size / 1024
     mb = kb / 1024
-    bot.send_message(ADMIN, f"💾 مساحتك انت:\n\nحجم ملفات البوت بتاعك: {kb:.1f} KB\nيعني حوالي {mb:.2f} MB\n\nملفاتك صغيرة جدًا ومش واخدة مساحة خالص ✅\n\n📦 عدد الطلبات المتسجلة دلوقتي: {len(state['admin_order_ids'])} / 100")
+    bot.send_message(ADMIN, f"💾 مساحتك انت:\n\nحجم ملفات البوت بتاعك: {kb:.1f} KB\nيعني حوالي {mb:.2f} MB\n\n📦 عدد الطلبات المتسجلة دلوقتي: {len(state['admin_order_ids'])} / 100")
     send_admin_panel("لوحة تحكم البوت")
 
 @bot.message_handler(commands=['reply'])
@@ -390,12 +411,14 @@ def all_cb(c):
         m2.add(btn("🛟 للشكوى والدعم", "support"))
         bot.send_message(u, "تم حل مشكلتك ✅ شكرا ليك 🙏", reply_markup=m2)
         send_admin_panel("تم ارسال تم حل المشكلة للزبون ✅")
+        bot.send_message(ADMIN, "✅ تم حل المشكلة - اللوحة فوق متحدثة 👆")
         return
     if d.startswith("admin_end_"):
         if uid != ADMIN: return
         u = int(d[10:])
         if u in data: data[u]["step"] = "closed"
         send_admin_panel("تم انهاء المحادثة بصمت 🔒")
+        bot.send_message(ADMIN, "🔒 تم انهاء المحادثة - اللوحة فوق 👆")
         return
     if d.startswith("admin_reply_"):
         if uid != ADMIN: return
@@ -428,9 +451,9 @@ def all_cb(c):
         m2 = types.InlineKeyboardMarkup()
         m2.add(btn("🏠 الرجوع للقائمة الرئيسية", "main"))
         try:
-            bot.send_photo(cid, ID_PHOTO_URL, caption="ابعت ID الخاص بيك", reply_markup=m2)
+            bot.send_photo(cid, ID_PHOTO_URL, caption="ابعت ID الخاص بيك - اكتب الرقم أو ابعت سكرين، الاتنين ينفعوا 👇", reply_markup=m2)
         except:
-            bot.send_message(cid, "ابعت ID الخاص بيك", reply_markup=m2)
+            bot.send_message(cid, "ابعت ID الخاص بيك - اكتب الرقم أو ابعت سكرين، الاتنين ينفعوا 👇", reply_markup=m2)
         data[uid]["step"] = "id"
         return
     if d == "pay_binance":
@@ -439,9 +462,9 @@ def all_cb(c):
         m2 = types.InlineKeyboardMarkup()
         m2.add(btn("🏠 الرجوع للقائمة الرئيسية", "main"))
         try:
-            bot.send_photo(cid, ID_PHOTO_URL, caption="ابعت ID الخاص بيك", reply_markup=m2)
+            bot.send_photo(cid, ID_PHOTO_URL, caption="ابعت ID الخاص بيك - اكتب الرقم أو ابعت سكرين، الاتنين ينفعوا 👇", reply_markup=m2)
         except:
-            bot.send_message(cid, "ابعت ID الخاص بيك", reply_markup=m2)
+            bot.send_message(cid, "ابعت ID الخاص بيك - اكتب الرقم أو ابعت سكرين، الاتنين ينفعوا 👇", reply_markup=m2)
         data[uid]["step"] = "id"
         return
     if d.startswith("confirm_"):
@@ -452,6 +475,7 @@ def all_cb(c):
         bot.send_message(u, "🎉🎊 مبروووك تم الشحن 🎉🎊\n🥳🥳🥳🥳🥳🥳\n🎮🎈🎆✨🔥💎👑\nشكرا لانتظارك 🙏❤️\nنتمنا تزورنا تاني 🥰\nلمتابعة الخصومات والعروض 🎁🎁", reply_markup=m2)
         if u in data: del data[u]
         send_admin_panel("✅ تم إتمام المعاملة بنجاح")
+        bot.send_message(ADMIN, "✅ تم الشحن - اللوحة فوق متحدثة 👆")
         return
     if d.startswith("reject_"):
         u = int(d[7:])
@@ -461,6 +485,7 @@ def all_cb(c):
         bot.send_message(u, "❌ تم الرفض 😔 تواصل مع الدعم 🛟", reply_markup=m2)
         if u in data: del data[u]
         send_admin_panel("تم رفض المعاملة")
+        bot.send_message(ADMIN, "❌ تم رفض المعاملة - اللوحة فوق 👆")
         return
     if d == "again":
         show_pkgs(cid)
@@ -492,6 +517,7 @@ def txt_h(m):
             bot.send_message(u2, "💬 رد الدعم: " + m.text)
             data[uid] = {}
             send_admin_panel("تم الرد ✅")
+            bot.send_message(ADMIN, "✅ تم الرد - اللوحة فوق 👆")
             return
         if m.reply_to_message:
             orig = m.reply_to_message.text or ""
@@ -523,11 +549,9 @@ def txt_h(m):
         bot.send_message(m.chat.id, "اختر من القائمة 👇👇", reply_markup=m2)
         return
     if st == "id":
+        # الزبون كتب الرقم - يتقبل على طول، من غير سكرين بروفايل
         data[uid]["pubg"] = m.text
-        data[uid]["step"] = "profile"
-        m2 = types.InlineKeyboardMarkup()
-        m2.add(btn("🏠 الرجوع للقائمة الرئيسية", "main"))
-        bot.send_message(m.chat.id, "📸 ابعت اسكرين لبروفايلك 📸", reply_markup=m2)
+        show_payment_instructions(uid)
         return
     if st == "sender":
         data[uid]["sender"] = m.text
@@ -536,6 +560,16 @@ def txt_h(m):
         m2.add(btn("✏️ تعديل الرقم", "edit_number"))
         m2.add(btn("✅ تم", "done_number"))
         bot.send_message(m.chat.id, f"📱 الرقم اللي كتبته: {m.text}\nلو صح دوس تم، لو غلط دوس تعديل 👇", reply_markup=m2)
+        return
+    if st == "transfer":
+        # لو بعت الرقم بعد الاسكرين من غير ما يبعت سكرين تاني
+        if data[uid].get("trans"):
+            data[uid]["sender"] = m.text
+            send_admin(uid)
+            return
+        # لو لسه مبعتش اسكرين التحويل وكتب رقم بس، اعتبره رقم التحويل واطلب الاسكرين
+        data[uid]["sender"] = m.text
+        bot.send_message(m.chat.id, "تمام ✅\nدلوقتي ابعت اسكرين التحويل 👇")
         return
     if st == "support":
         nm = data[uid].get("name", "-")
@@ -564,42 +598,28 @@ def ph_h(m):
     if uid not in data: return
     st = data[uid].get("step")
     d = data[uid]
-    if st == "profile":
+    if st == "id":
+        # الزبون بعت سكرين بدل ما يكتب الرقم - يتقبل برضو، من غير سكرين بروفايل تاني
         d["prof"] = m.photo[-1].file_id
-        pkg = d["pkg"]
-        if d["method"] == "cash":
-            amt = str(CASH[pkg])
-            t = f"💸 حول {amt} جنيه\n💳 محفظة: {WALLET}\n\n📸 ابعت اسكرين التحويل\n📱 واكتب الرقم اللي هتحول منو\n\nابعت السكرين الأول 👇"
-            m2 = types.InlineKeyboardMarkup()
-            m2.add(btn("🏠 الرجوع للقائمة الرئيسية", "main"))
-            bot.send_message(m.chat.id, t, reply_markup=m2)
-        else:
-            amt = USDT[pkg]
-            t1 = f"💸 حول {amt} USDT\n🟡 Binance: {BINANCE}"
-            bot.send_message(m.chat.id, t1)
-            t2 = "امشي على الخطوات في الصورة دي 👇\n1- دوس Pay\n2- دوس إرسال\n3- اختار إرسال إلى مستخدم Binance\n4- اكتب الـ ID ده: 570980785\nمتحولش على عنوان ولا شبكة، بالـ ID بس\n\n📸 ابعت اسكرين التحويل 👇"
-            try:
-                bot.send_photo(m.chat.id, BINANCE_PHOTO_URL, caption=t2)
-            except:
-                bot.send_message(m.chat.id, t2)
-        d["step"] = "transfer"
+        d["pubg"] = (m.caption or "").strip() or "سكرين - شوف الصورة"
+        show_payment_instructions(uid)
         return
     if st == "transfer":
         d["trans"] = m.photo[-1].file_id
+        cap = (m.caption or "").strip()
         if d["method"] == "binance":
             send_admin(uid)
             return
-        cap = (m.caption or "").strip()
         if cap:
             d["sender"] = cap
-            d["step"] = "confirm_number"
-            m2 = types.InlineKeyboardMarkup()
-            m2.add(btn("✏️ تعديل الرقم", "edit_number"))
-            m2.add(btn("✅ تم", "done_number"))
-            bot.send_message(m.chat.id, f"📱 الرقم اللي كتبته: {cap}\nلو صح دوس تم، لو غلط دوس تعديل 👇", reply_markup=m2)
+            send_admin(uid)
+            return
+        # لو بعت الاسكرين من غير رقم، اطلب الرقم
+        if d.get("sender"):
+            send_admin(uid)
             return
         d["step"] = "sender"
-        bot.send_message(m.chat.id, "انت نسيت تكتب الرقم اكتب الرقم هنا 📱")
+        bot.send_message(m.chat.id, "تمام ✅ وصل الاسكرين\nدلوقتي اكتب الرقم اللي حولت منو 📱")
         return
 
 def send_admin(uid):
@@ -617,10 +637,12 @@ def send_admin(uid):
     m = types.InlineKeyboardMarkup()
     m.add(btn("✅ نعم تم الشحن", "confirm_" + str(uid)))
     m.add(btn("❌ رفض", "reject_" + str(uid)))
-    try:
-        msg1 = bot.send_photo(ADMIN, d["prof"], caption="📸 بروفايل")
-        state["admin_order_ids"].append(msg1.message_id)
-    except: pass
+    # لو فيه سكرين بروفايل ابعته، لو مفيش متبعتش، مش إجباري
+    if d.get("prof"):
+        try:
+            msg1 = bot.send_photo(ADMIN, d["prof"], caption="📸 بروفايل / ID")
+            state["admin_order_ids"].append(msg1.message_id)
+        except: pass
     try:
         msg2 = bot.send_photo(ADMIN, d["trans"], caption=cap, reply_markup=m)
         state["admin_order_ids"].append(msg2.message_id)
@@ -630,7 +652,6 @@ def send_admin(uid):
             state["admin_order_ids"].append(msg2.message_id)
         except: pass
     save_order_ids()
-    # هنا المسح التلقائي: كل 100 رسالة طلب، امسح أول 50 وسيب آخر 50
     cleanup_old_orders()
     m2 = types.InlineKeyboardMarkup()
     m2.add(btn("🔄 معاملة اخري", "again"))
