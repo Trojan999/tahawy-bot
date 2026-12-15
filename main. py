@@ -191,9 +191,21 @@ def admin_panel_markup():
     if closed and reason == "prayer":
         m.add(types.InlineKeyboardButton("🔓 تخطي التوقف للصلاة", callback_data="adm_skip_prayer"))
     m.add(types.InlineKeyboardButton("🟡 20 دقيقة صيانة", callback_data="adm_maintenance_20"))
+    # الزرار الأبيض دايمًا موجود
     if state["maintenance_until"] and now_cairo() < state["maintenance_until"]:
         left2 = int((state["maintenance_until"] - now_cairo()).total_seconds())
-        m.add(types.InlineKeyboardButton(f"⚪ الوقت المتبقي للصيانة: {fmt_left(left2)}", callback_data="adm_maintenance_left"))
+        white_text = f"⚪ الوقت المتبقي للصيانة: {fmt_left(left2)}"
+    elif closed and reason == "prayer":
+        white_text = f"⚪ باقي من توقف الصلاة: {fmt_left(left)}"
+    elif closed and reason == "night":
+        white_text = f"⚪ باقي على فتح المتجر: {fmt_left(left)}"
+    elif not state["bot_enabled"]:
+        white_text = "⚪ حالة البوت: متوقف نهائي - دوس لمعرفة الوضع"
+    elif not state["auto_mode"]:
+        white_text = "⚪ حالة البوت: يدوي - شغال 24 ساعة"
+    else:
+        white_text = "⚪ حالة البوت: شغال تلقائي - دوس لمعرفة الوضع"
+    m.add(types.InlineKeyboardButton(white_text, callback_data="adm_maintenance_left"))
     m.add(types.InlineKeyboardButton("🟢 تفعيل الوضع التلقائي", callback_data="adm_auto_on"))
     m.add(types.InlineKeyboardButton("🔴 إيقاف الوضع التلقائي", callback_data="adm_auto_off"))
     m.add(types.InlineKeyboardButton("🔵 تشغيل البوت يدوي", callback_data="adm_bot_on"))
@@ -201,7 +213,6 @@ def admin_panel_markup():
     return m
 
 def send_admin_panel(text_prefix="لوحة تحكم البوت"):
-    # امسح اللوحة القديمة عشان الجديدة تفضل آخر رسالة تحت
     if state.get("panel_msg_id"):
         try:
             bot.delete_message(ADMIN, state["panel_msg_id"])
@@ -313,15 +324,21 @@ def all_cb(c):
             send_admin_panel("تم تفعيل الصيانة")
             return
         if d == "adm_maintenance_left":
-            if state["maintenance_until"]:
-                left = int((state["maintenance_until"] - now_cairo()).total_seconds())
-                if left > 0:
-                    bot.send_message(ADMIN, f"⚪ الوقت المتبقي للصيانة: {fmt_left(left)}")
-                else:
-                    bot.send_message(ADMIN, "⚪ الصيانة خلصت، البوت شغال دلوقتي")
+            closed, reason, left, prayer = get_closure_status()
+            if state["maintenance_until"] and now_cairo() < state["maintenance_until"]:
+                left2 = int((state["maintenance_until"] - now_cairo()).total_seconds())
+                bot.send_message(ADMIN, f"🟡 الوضع الحالي: صيانة\n⏳ الوقت المتبقي للصيانة: {fmt_left(left2)}")
+            elif closed and reason == "prayer":
+                bot.send_message(ADMIN, f"🔴 الوضع الحالي: متوقف مؤقتًا - توقف صلاة {PRAYER_NAMES_AR.get(prayer, '')}\n⏳ باقي من وقت التوقف: {fmt_left(left)}")
+            elif closed and reason == "night":
+                bot.send_message(ADMIN, f"🔴 الوضع الحالي: متوقف مؤقتًا - خارج مواعيد العمل\n⏳ باقي على فتح المتجر: {fmt_left(left)}\nمواعيد العمل من 9 صباحًا لـ 11 مساءً")
+            elif not state["bot_enabled"]:
+                bot.send_message(ADMIN, "⚫ الوضع الحالي: البوت متوقف نهائي\nدوس على تشغيل البوت يدوي أو تفعيل الوضع التلقائي عشان يشتغل")
+            elif not state["auto_mode"]:
+                bot.send_message(ADMIN, "🔵 الوضع الحالي: يدوي - البوت شغال 24 ساعة ومفيش أي عطل")
             else:
-                bot.send_message(ADMIN, "لا توجد صيانة حاليًا")
-            send_admin_panel("تم التحديث")
+                bot.send_message(ADMIN, "🟢 الوضع الحالي: تلقائي - البوت شغال ومفيش أي عطل\nالزباين تقدر تطلب عادي دلوقتي ✅")
+            send_admin_panel("لوحة تحكم البوت")
             return
         if d == "adm_auto_on":
             state["auto_mode"] = True
