@@ -44,7 +44,7 @@ CAIRO_TZ = zoneinfo.ZoneInfo("Africa/Cairo")
 EL_ALAMEIN_LAT = 30.83
 EL_ALAMEIN_LNG = 28.95
 
-state = {"auto_mode": True, "bot_enabled": True, "maintenance_until": None, "skipped": set(), "prayer_cache_date": None, "prayer_times": {}, "panel_msg_id": None, "admin_order_ids": []}
+state = {"auto_mode": True, "bot_enabled": True, "maintenance_until": None, "skipped": set(), "prayer_cache_date": None, "prayer_times": {}, "panel_msg_id": None, "panel_ids": [], "admin_order_ids": []}
 PRAYER_NAMES_AR = {"Dhuhr": "الظهر", "Asr": "العصر", "Maghrib": "المغرب", "Isha": "العشاء"}
 
 def save_order_ids():
@@ -61,7 +61,56 @@ def load_order_ids():
     except:
         state["admin_order_ids"] = []
 
+PANEL_IDS_FILE = "panel_ids.json"
+PANEL_IDS_MAX = 6
+
+def save_panel_ids():
+    try:
+        with open(PANEL_IDS_FILE, "w") as f:
+            json.dump(state["panel_ids"], f)
+    except Exception as e:
+        print("panel ids save failed", e)
+
+def load_panel_ids():
+    try:
+        with open(PANEL_IDS_FILE, "r") as f:
+            ids = json.load(f)
+        if isinstance(ids, list):
+            state["panel_ids"] = [int(x) for x in ids][-PANEL_IDS_MAX:]
+    except Exception:
+        pass
+
+def remember_panel_id(mid):
+    ids = [x for x in state["panel_ids"] if x != mid]
+    ids.append(mid)
+    state["panel_ids"] = ids[-PANEL_IDS_MAX:]
+    state["panel_msg_id"] = mid
+    save_panel_ids()
+
+def cleanup_panels():
+    """Delete every panel message we still know about, then forget them."""
+    ids = list(state["panel_ids"])
+    if state.get("panel_msg_id") and state["panel_msg_id"] not in ids:
+        ids.append(state["panel_msg_id"])
+    try:
+        chat = bot.get_chat(ADMIN)
+        if chat.pinned_message and chat.pinned_message.message_id not in ids:
+            ids.append(chat.pinned_message.message_id)
+    except Exception as e:
+        print("panel cleanup get_chat failed", e)
+    kept = []
+    for mid in ids:
+        try:
+            bot.delete_message(ADMIN, mid)
+        except Exception as e:
+            print("panel delete failed", mid, e)
+            kept.append(mid)
+    state["panel_ids"] = kept[-PANEL_IDS_MAX:]
+    state["panel_msg_id"] = None
+    save_panel_ids()
+
 load_order_ids()
+load_panel_ids()
 
 def cleanup_old_orders():
     if len(state["admin_order_ids"]) >= 100:
@@ -219,31 +268,18 @@ def admin_panel_markup():
 
 def send_admin_panel(text_prefix="لوحة تحكم البوت"):
     t = f"{text_prefix}\n\n{admin_status_line()}\n📍 التوقيت: مدينة العلمين\n"
-    ids_to_delete = set()
-    if state.get("panel_msg_id"):
-        ids_to_delete.add(state["panel_msg_id"])
-    try:
-        chat = bot.get_chat(ADMIN)
-        if chat.pinned_message:
-            ids_to_delete.add(chat.pinned_message.message_id)
-    except:
-        pass
-    for mid in ids_to_delete:
-        try:
-            bot.delete_message(ADMIN, mid)
-        except:
-            pass
+    cleanup_panels()
     try:
         msg = bot.send_message(ADMIN, t, reply_markup=admin_panel_markup())
-        state["panel_msg_id"] = msg.message_id
-        try:
-            bot.pin_chat_message(ADMIN, msg.message_id, disable_notification=True)
-        except:
-            pass
-        return True
     except Exception as e:
-        print(e)
+        print("panel send failed", e)
         return False
+    remember_panel_id(msg.message_id)
+    try:
+        bot.pin_chat_message(ADMIN, msg.message_id, disable_notification=True)
+    except Exception as e:
+        print("panel pin failed", e)
+    return True
 
 def btn(txt, cb):
     return types.InlineKeyboardButton(txt, callback_data=cb)
@@ -652,6 +688,16 @@ def run_bot():
             time.sleep(5)
 
 threading.Thread(target=run_bot, daemon=True).start()
+
+def startup_panel_cleanup():
+    time.sleep(5)
+    try:
+        cleanup_panels()
+        print("startup panel cleanup done")
+    except Exception as e:
+        print("startup panel cleanup failed", e)
+
+threading.Thread(target=startup_panel_cleanup, daemon=True).start()
 
 if __name__ == "__main__":
     port = int(os.environ.get("PORT", 10000))
