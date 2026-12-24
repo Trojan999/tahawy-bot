@@ -10,6 +10,10 @@ from datetime import datetime, timedelta, date
 import zoneinfo
 
 TOKEN = "9184499113:AAEotwZv4ztXRvHemotB_nKvT54YTLl7bRo"
+# The site's order server. This bot forwards the presses on website order cards to it,
+# so both kinds of order are decided from this one chat. Both come from the host's env.
+ORDER_API = (os.environ.get("ORDER_API") or "").rstrip("/")
+ORDER_TOKEN = os.environ.get("ORDER_ADMIN_TOKEN") or ""
 ADMIN = 5350498285
 WALLET = "01210111960"
 BINANCE = "570980785"
@@ -363,11 +367,60 @@ def do_reply(m):
     except:
         send_admin_panel("الايدي غلط ❌")
 
+def is_site_order(data_):
+    """a press on a website order card: d:TH-... (deliver) or r:TH-... (reject)"""
+    if not data_ or ":" not in data_:
+        return False
+    head, code = data_.split(":", 1)
+    return head in ("d", "r") and code.upper().startswith("TH-")
+
+
+def forward_site_press(c):
+    """The card is in this chat, the order lives on the site. Change it there, then
+    take the buttons off the card so nobody presses twice."""
+    code = c.data.split(":", 1)[1].upper()
+    action = "delivered" if c.data.startswith("d:") else "cancelled"
+    if not ORDER_API or not ORDER_TOKEN:
+        bot.answer_callback_query(c.id, "الربط بالموقع مش مضبوط. كلم الدعم.", show_alert=True)
+        return
+    body = json.dumps({"status": action}).encode()
+    req = urllib.request.Request(
+        ORDER_API + "/api/admin/orders/" + code + "/status",
+        data=body,
+        headers={"content-type": "application/json", "x-admin-token": ORDER_TOKEN},
+        method="POST")
+    try:
+        with urllib.request.urlopen(req, timeout=15) as r:
+            json.loads(r.read().decode())
+    except Exception as e:
+        print("site press failed:", e)
+        bot.answer_callback_query(c.id, "مش عارف اوصل للموقع دلوقتي. جرب تاني.", show_alert=True)
+        return
+    label = "تم الشحن ✅" if action == "delivered" else "اترفض ❌"
+    base = c.message.caption if c.message.caption is not None else (c.message.text or "")
+    try:
+        if c.message.caption is not None:
+            bot.edit_message_caption(base + "\n\n" + label, c.message.chat.id,
+                                     c.message.message_id, reply_markup=None)
+        else:
+            bot.edit_message_text(base + "\n\n" + label, c.message.chat.id,
+                                  c.message.message_id, reply_markup=None)
+    except Exception as e:
+        print("card rewrite failed:", e)
+    bot.answer_callback_query(c.id, "تم")
+
+
 @bot.callback_query_handler(func=lambda c: True)
 def all_cb(c):
     uid = c.from_user.id
     d = c.data
     cid = c.message.chat.id
+    if is_site_order(d):
+        if uid != ADMIN:
+            bot.answer_callback_query(c.id, "الازرار دي للمتجر بس.", show_alert=True)
+            return
+        forward_site_press(c)
+        return
     bot.answer_callback_query(c.id)
     if d.startswith("adm_"):
         if uid != ADMIN:
@@ -645,7 +698,7 @@ def send_admin(uid):
     d = data[uid]
     un = d.get("user")
     un_txt = "مفيش يوزر" if un is None or str(un) == "None" else "@" + str(un)
-    cap = "🆕 طلب جديد 🆕\n"
+    cap = "🆕 طلب بوت 🆕\n"
     cap += "🎮 الباقة: " + d["pkg"] + "\n"
     cap += "👤 الاسم: " + str(d.get("name", "-")) + "\n"
     cap += "🆔 اليوزر: " + un_txt + "\n"
